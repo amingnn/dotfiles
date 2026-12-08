@@ -1,61 +1,74 @@
 # Dotfiles
 
-使用 [chezmoi](https://www.chezmoi.io/) 管理个人 dotfiles，用于在多台机器之间同步开发环境、Shell 配置、终端配置和常用工具配置。
+基于 [chezmoi](https://www.chezmoi.io/) 管理的个人 dotfiles：
+- **Linux / 飞牛 OS（fnOS）**：轻量模式，仅同步 Zsh + Oh My Zsh 及 Shell 基础配置，不装多余软件。
+- **macOS**：完整模式，额外同步 Git / npm / 工具脚本 / 桌面应用配置，并按需安装 Homebrew、常用软件与 `uv`。
 
-## 简介
-
-这是我的个人点文件备份仓库，主要用于：
-
-* 备份常用配置文件
-* 在新机器上快速恢复开发环境
-* 在多台设备之间同步配置
-* 通过 `chezmoi` 持续管理和更新 dotfiles
+---
 
 ## 快速使用
 
-### 常规环境
+### Linux / 飞牛 OS（一键部署）
 
-适用于自己的长期使用机器。安装并保留 `chezmoi`，后续可以继续同步和管理配置。
-
-```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply <GitHub用户名>
-```
-
-### 一次性环境
-
-适用于临时机器。应用配置后会清理 `chezmoi` 相关痕迹，不保留后续管理能力。
-
-```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --one-shot <GitHub用户名>
-```
-
-### Linux / 飞牛 OS（fnOS）等服务器环境
-
-Linux 环境下默认采用**轻量模式**：不启用本地代理、不安装 Homebrew 和 `uv`、忽略 macOS 专属目录（`Library/`、`.snipaste/` 等）、编辑器默认 `vim`，并在 Debian/Ubuntu 系系统上仅通过 `apt-get` 补齐 `curl`、`vim`、`htop`、`tmux` 和 `zsh`。
-
-建议首次在 NAS / 服务器上先初始化并预览变更，确认无误再应用：
-
-```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init amingnn
-~/.local/bin/chezmoi diff
-~/.local/bin/chezmoi apply -v
-```
-
-如果初始化时希望跳过交互提示直接使用默认配置，可加上 `--promptDefaults`：
+默认不设代理、`EDITOR=nano`、不装 Homebrew/uv：
 
 ```shell
 sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply --promptDefaults amingnn
+exec zsh -l
 ```
 
-## 后续同步
+如需交互式自定义代理或编辑器，去掉 `--promptDefaults` 即可。
 
-在已经初始化过的机器上，可以使用以下命令同步最新配置：
+### macOS（完整环境）
 
 ```shell
-chezmoi update
+sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply amingnn
 ```
 
-## 说明
+### 一次性临时环境
 
-该仓库主要面向个人使用，配置内容可能包含强个人习惯。
-如需复用，建议先 fork 后按自己的环境进行调整。
+应用配置后不保留 `chezmoi`：
+
+```shell
+sh -c "$(curl -fsLS get.chezmoi.io)" -- init --one-shot --promptDefaults amingnn
+```
+
+### 日常同步与修改
+
+```shell
+chezmoi update                       # 拉取远端并应用最新配置
+chezmoi diff --exclude externals     # 预览变更（排除 OMZ 外部插件）
+chezmoi apply -v                     # 应用变更
+```
+
+本地差异化参数（代理、编辑器、是否安装软件等）保存在 `~/.config/chezmoi/chezmoi.yaml`，私密密钥保存在 `~/.api`（仅首次创建，不纳入 Git 管理）。
+
+---
+
+## 涉及文件
+
+### 全平台同步（Linux / 飞牛 OS 仅同步以下内容）
+
+| 目标路径 | 说明 |
+| --- | --- |
+| `~/.zshrc` | Oh My Zsh 入口与插件（`git`、`aliases`、`zsh-autosuggestions`、`zsh-syntax-highlighting`） |
+| `~/.zprofile` | 登录 Shell 环境初始化（按平台加载 Homebrew / OrbStack） |
+| `~/.exports` | 环境变量：`PATH`（含 `~/bin`、`~/.local/bin`）、`EDITOR`（Linux 默认 `nano`，macOS 默认 `code`）、可选代理 |
+| `~/.alias` | 常用 `chezmoi` / `git` / 工具别名 |
+| `~/.api` | 首次应用时自动创建的空密钥文件（权限 `600`，不受 chezmoi 覆盖） |
+| `~/.oh-my-zsh/` | Oh My Zsh 本体及自动补全、语法高亮插件（通过 `.chezmoiexternal.toml` 拉取） |
+
+> Linux 仅在缺少 `git` / `zsh` 时尝试通过系统包管理器补齐，并在首次应用后尝试 `chsh` 切换默认 Shell 为 `zsh`。
+
+### 仅 macOS 额外同步
+
+| 目标路径 | 说明 |
+| --- | --- |
+| `~/.gitconfig` / `~/.gitignore` | Git 用户信息、编辑器、可选代理与全局忽略规则 |
+| `~/.npmrc` | npm 镜像源与可选代理 |
+| `~/.codex/AGENTS.md` | Codex 个人全局指令 |
+| `~/bin/` | 个人脚本（`get`、`show_models`、`reset_navicat.sh`） |
+| `~/Library/Application Support/com.mitchellh.ghostty/` | Ghostty 终端配置 |
+| `~/.snipaste/config.ini` | Snipaste 配置 |
+| `~/.conda_init` | Conda 初始化脚本 |
+| `.chezmoidata/packages.yaml` | macOS Homebrew formula / cask 软件清单 |

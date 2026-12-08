@@ -1,15 +1,19 @@
 {{- $isDarwin := eq .chezmoi.os "darwin" -}}
 {{- $defaultProxy := "" -}}
-{{- $defaultEditor := "vim" -}}
+{{- $defaultEditor := "nano" -}}
 {{- if $isDarwin -}}
 {{-   $defaultProxy = "http://127.0.0.1:7897" -}}
 {{-   $defaultEditor = "code" -}}
 {{- end -}}
 
 {{- $proxy := promptStringOnce . "proxy" "HTTP/HTTPS 代理地址（留空则不启用）" $defaultProxy -}}
-{{- $installHomebrew := promptBoolOnce . "installHomebrew" "是否安装 Homebrew 及 brew 软件包" $isDarwin -}}
-{{- $installUv := promptBoolOnce . "installUv" "是否安装 uv (Python 包管理器)" $isDarwin -}}
 {{- $editor := promptStringOnce . "editor" "默认编辑器" $defaultEditor -}}
+{{- $installHomebrew := false -}}
+{{- $installUv := false -}}
+{{- if $isDarwin -}}
+{{-   $installHomebrew = promptBoolOnce . "installHomebrew" "是否安装 Homebrew 及 brew 软件包" true -}}
+{{-   $installUv = promptBoolOnce . "installUv" "是否安装 uv (Python 包管理器)" true -}}
+{{- end -}}
 
 diff:
   pager: "cat"

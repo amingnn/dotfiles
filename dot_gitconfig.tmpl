@@ -8,7 +8,7 @@
 	email = {{ $email }}
 {{- end }}
 [core]
-{{- $editor := (index . "editor") | default "vim" }}
+{{- $editor := (index . "editor") | default "nano" }}
 {{- if eq $editor "code" }}
 	editor = code --wait
 {{- else }}
