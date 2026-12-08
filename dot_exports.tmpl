@@ -1,19 +1,18 @@
 #!/bin/sh
-{{- if .proxy }}
+{{- $proxy := (index . "proxy") | default "" -}}
+{{- if ne $proxy "" }}
 # 代理
-export http_proxy={{ .proxy | quote }}
-export https_proxy={{ .proxy | quote }}
-{{ end -}}
+export http_proxy={{ $proxy | quote }}
+export https_proxy={{ $proxy | quote }}
+{{- end }}
 
 # 隐藏brew install时的信息
 export HOMEBREW_NO_ENV_HINTS=1
 
 # PATH
-export PATH="$HOME/bin:$PATH" # add my bin path
+export PATH="$HOME/bin:$HOME/.local/bin:$PATH" # add my bin & local bin path
 export PATH="$HOME/.bun/bin:$PATH" # add bun path
 
 # 环境变量
 export MANPATH="/usr/local/man:$MANPATH"
-export EDITOR='code'
-
-
+export EDITOR={{ ((index . "editor") | default "vim") | quote }}

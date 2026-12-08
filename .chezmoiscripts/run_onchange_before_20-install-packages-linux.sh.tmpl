@@ -5,6 +5,37 @@ set -eu
 exit 0
 {{ end }}
 
+sudo_cmd=""
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
+  sudo_cmd="sudo"
+fi
+
+{{ if .packages.linux.apt }}
+if command -v apt-get >/dev/null 2>&1; then
+  missing_pkgs=""
+  for pkg in{{ range .packages.linux.apt }} {{ . }}{{ end }}; do
+    if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+      missing_pkgs="$missing_pkgs $pkg"
+    fi
+  done
+  if [ -n "$missing_pkgs" ]; then
+    echo "[chezmoi] 正在通过 apt-get 安装基础工具:$missing_pkgs"
+    $sudo_cmd apt-get update -y
+    # shellcheck disable=SC2086
+    $sudo_cmd apt-get install -y $missing_pkgs
+  fi
+fi
+{{ end }}
+
+{{ if not (index . "installHomebrew") }}
+exit 0
+{{ end }}
+
+if [ "$(id -u)" -eq 0 ]; then
+  echo "[chezmoi] 当前为 root 用户，跳过 Homebrew 软件包安装。" >&2
+  exit 0
+fi
+
 if ! command -v brew >/dev/null 2>&1; then
   if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
     eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"

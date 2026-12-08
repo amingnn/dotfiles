@@ -1,9 +1,14 @@
 #!/bin/sh
 set -eu
 
-{{ if and (ne .chezmoi.os "darwin") (ne .chezmoi.os "linux") }}
+{{ if or (and (ne .chezmoi.os "darwin") (ne .chezmoi.os "linux")) (not (index . "installHomebrew")) }}
 exit 0
 {{ end }}
+
+if [ "{{ .chezmoi.os }}" = "linux" ] && [ "$(id -u)" -eq 0 ]; then
+  echo "[chezmoi] 当前为 root 用户，Linuxbrew 不支持以 root 安装，已跳过 Homebrew。" >&2
+  exit 0
+fi
 
 if command -v brew >/dev/null 2>&1; then
   exit 0

@@ -29,6 +29,11 @@ packages:
         - obs
         - navicat-premium
   linux:
+    apt:
+      - curl
+      - vim
+      - htop
+      - tmux
     uv: []
     homebrew:
       taps:

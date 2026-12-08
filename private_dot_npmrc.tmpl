@@ -1,0 +1,7 @@
+{{- $proxy := (index . "proxy") | default "" -}}
+{{- if ne $proxy "" }}
+proxy={{ $proxy }}
+https-proxy={{ $proxy }}
+{{- end }}
+registry=https://mirrors.cloud.tencent.com/npm/
+strict-ssl=false

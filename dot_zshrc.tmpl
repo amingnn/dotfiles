@@ -12,7 +12,9 @@ ZSH_THEME="robbyrussell"
 # See: https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins
 plugins=(
   git
+{{- if or (eq .chezmoi.os "darwin") (index . "installHomebrew") }}
   brew
+{{- end }}
   aliases
   zsh-autosuggestions
   zsh-syntax-highlighting
@@ -28,7 +30,7 @@ source "$ZSH/oh-my-zsh.sh"
 [ -f "$HOME/.alias" ] && . "$HOME/.alias"
 [ -f "$HOME/.api" ] && . "$HOME/.api"
 
-. "$HOME/.local/bin/env"
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
 
 # 初始化conda
 [[ -f ~/.conda_init ]] && source ~/.conda_init

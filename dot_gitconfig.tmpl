@@ -8,7 +8,12 @@
 	email = {{ $email }}
 {{- end }}
 [core]
+{{- $editor := (index . "editor") | default "vim" }}
+{{- if eq $editor "code" }}
 	editor = code --wait
+{{- else }}
+	editor = {{ $editor }}
+{{- end }}
 	excludesfile = ~/.gitignore
 {{- $proxy := (index . "proxy") | default "" -}}
 {{- if ne $proxy "" }}

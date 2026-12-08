@@ -1,32 +1,29 @@
 #!/bin/sh
 set -eu
 
-# 尝试设置默认 shell（可能失败：无 sudo、用户不在 /etc/passwd、chsh 被禁用等）
-if command -v chsh >/dev/null 2>&1; then
-  if [ -x /usr/bin/zsh ]; then
-    if sudo chsh -s "/usr/bin/zsh" >/dev/null 2>&1; then
-      echo "[chezmoi] 已尝试将默认 shell 设置为 /usr/bin/zsh"
-      # chsh 对当前会话不生效；如果在交互式终端里执行，直接切到 zsh 让用户立刻进入新 shell
-      if [ -t 0 ] && [ -t 1 ]; then
-        echo "[chezmoi] 正在启动 zsh（登录 shell）..."
-        exec /usr/bin/zsh -l
-      fi
-    else
-      echo "[chezmoi] 未能自动设置默认 shell，请手动执行：sudo chsh -s \"/usr/bin/zsh\""
-    fi
-  else
-    echo "[chezmoi] 未找到 /usr/bin/zsh，请手动执行：sudo chsh -s \"$(command -v zsh)\""
-  fi
-else
-  echo "[chezmoi] 未找到 chsh，请手动执行：sudo chsh -s \"/usr/bin/zsh\""
+# 尝试设置当前用户的默认 shell（可能失败：无 sudo、用户不在 /etc/passwd、chsh 被禁用等）
+zsh_path="$(command -v zsh 2>/dev/null || true)"
+current_user="$(id -un)"
+sudo_cmd=""
+if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
+  sudo_cmd="sudo"
 fi
-echo "如果未成功，请尝试手动执行：sudo chsh -s \"$(command -v zsh)\" && zsh"
+
+if [ -n "$zsh_path" ] && command -v chsh >/dev/null 2>&1; then
+  current_shell="$(getent passwd "$current_user" 2>/dev/null | cut -d: -f7 || true)"
+  if [ "$current_shell" != "$zsh_path" ]; then
+    if $sudo_cmd chsh -s "$zsh_path" "$current_user" >/dev/null 2>&1; then
+      echo "[chezmoi] 已将用户 $current_user 的默认 shell 设置为 $zsh_path"
+    else
+      echo "[chezmoi] 未能自动设置默认 shell，请手动执行：${sudo_cmd:+$sudo_cmd }chsh -s \"$zsh_path\" \"$current_user\""
+    fi
+  fi
+elif [ -n "$zsh_path" ]; then
+  echo "[chezmoi] 未找到 chsh，请手动切换或直接运行：$zsh_path"
+fi
 
 echo ""
-echo ""
-echo "[chezmoi] 首次配置完成：如需修改配置，请编辑："
-echo "  ~/.config/chezmoi/chezmoi.yaml"
-echo "  (Linux 通常是：$HOME/.config/chezmoi/chezmoi.yaml)"
-echo "chezmoi 还会在首次配置后创建一个 API 文件，路径为："
-echo "  ~/.api"
-echo "  你可以把密钥填写在这个文件中"
+echo "[chezmoi] 首次配置完成！"
+echo "  - 立即进入 zsh：exec zsh -l（或重新 SSH 登录）"
+echo "  - 修改本地配置：~/.config/chezmoi/chezmoi.yaml"
+echo "  - 填写私密密钥：~/.api"
