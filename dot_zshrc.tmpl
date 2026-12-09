@@ -34,3 +34,8 @@ source "$ZSH/oh-my-zsh.sh"
 
 # 初始化conda
 [[ -f ~/.conda_init ]] && source ~/.conda_init
+
+# 自定义函数
+cdp() { cd ~/project/${1:-}; }
+_cdp() { _files -W ~/project -/; }
+compdef _cdp cdp

@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+{{- if eq .chezmoi.os "linux" }}
 # 尝试设置当前用户的默认 shell（可能失败：无 sudo、用户不在 /etc/passwd、chsh 被禁用等）
 zsh_path="$(command -v zsh 2>/dev/null || true)"
 current_user="$(id -un)"
@@ -21,6 +22,7 @@ if [ -n "$zsh_path" ] && command -v chsh >/dev/null 2>&1; then
 elif [ -n "$zsh_path" ]; then
   echo "[chezmoi] 未找到 chsh，请手动切换或直接运行：$zsh_path"
 fi
+{{- end }}
 
 echo ""
 echo "[chezmoi] 首次配置完成！"

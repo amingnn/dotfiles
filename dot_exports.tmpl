@@ -16,3 +16,11 @@ export PATH="$HOME/.bun/bin:$PATH" # add bun path
 # 环境变量
 export MANPATH="/usr/local/man:$MANPATH"
 export EDITOR={{ ((index . "editor") | default "nano") | quote }}
+{{- if eq .chezmoi.os "darwin" }}
+
+# Android
+if [ -d "$HOME/Library/Android/sdk" ]; then
+  export ANDROID_HOME="$HOME/Library/Android/sdk"
+  export PATH="$ANDROID_HOME/platform-tools:$PATH" # add adb path
+fi
+{{- end }}

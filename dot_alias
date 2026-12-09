@@ -1,17 +1,17 @@
 #!/bin/sh
+
 alias bll='brew leaves'  # 列出自己brew安装的非cask应用
 alias claude='NODE_TLS_REJECT_UNAUTHORIZED=0 claude'
 
 # 管理chezmoi
-alias c='chezmoi'
-alias cadd='c add '
-alias cedit='c edit '
-alias ceditg='cedit "$HOME/Library/Application Support/com.mitchellh.ghostty/config"'
-alias cdiff='c diff --exclude externals'
-alias capply='c apply -v '
-alias ccd='c cd '
-alias clist='c list --include=files'
-alias clistg='clist | grep -Ev -e "^.oh-my-zsh" -e "^.chezmoiscripts"'
+alias c='chezmoi '
+alias ceditg='chezmoi edit "$HOME/Library/Application Support/com.mitchellh.ghostty/config"'
+alias cdiff='chezmoi diff --exclude externals'
+alias capply='chezmoi apply -v '
+alias ccd='chezmoi cd '
+alias ctree='chezmoi managed --tree'
+alias clist='chezmoi list --include=files'
+alias clistg='chezmoi list | grep -Ev -e "^.oh-my-zsh" -e "^.chezmoiscripts"'
 
 # git 覆盖
 # 基础与同步

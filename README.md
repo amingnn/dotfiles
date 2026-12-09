@@ -66,7 +66,6 @@ chezmoi apply -v                     # 应用变更
 | --- | --- |
 | `~/.gitconfig` / `~/.gitignore` | Git 用户信息、编辑器、可选代理与全局忽略规则 |
 | `~/.npmrc` | npm 镜像源与可选代理 |
-| `~/.codex/AGENTS.md` | Codex 个人全局指令 |
 | `~/bin/` | 个人脚本（`get`、`show_models`、`reset_navicat.sh`） |
 | `~/Library/Application Support/com.mitchellh.ghostty/` | Ghostty 终端配置 |
 | `~/.snipaste/config.ini` | Snipaste 配置 |

@@ -41,6 +41,5 @@ Library/**
 .gitconfig
 .gitignore
 .npmrc
-.codex/**
 bin/**
 {{ end -}}
