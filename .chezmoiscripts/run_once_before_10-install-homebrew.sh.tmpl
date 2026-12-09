@@ -15,7 +15,22 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 echo "[chezmoi] 正在安装 Homebrew..."
-NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+brew_install_url="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
+brew_install_script=""
+for mirror in "https://gh-proxy.org/" "https://ghfast.top/" "https://hk.gh-proxy.org/" ""; do
+  candidate="$(curl -fsSL --connect-timeout 8 --max-time 30 "${mirror}${brew_install_url}" 2>/dev/null || true)"
+  case "$candidate" in
+    '#!'*)
+      brew_install_script="$candidate"
+      break
+      ;;
+  esac
+done
+if [ -z "$brew_install_script" ]; then
+  echo "[chezmoi] 下载 Homebrew 安装脚本失败。" >&2
+  exit 1
+fi
+NONINTERACTIVE=1 /bin/bash -c "$brew_install_script"
 
 if ! command -v brew >/dev/null 2>&1; then
   if [ -x /opt/homebrew/bin/brew ]; then

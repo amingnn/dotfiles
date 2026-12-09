@@ -8,18 +8,22 @@
 
 ## 快速使用
 
-### Linux / 飞牛 OS（一键部署）
+内置多路国内镜像（`gh-proxy.org` → `ghfast.top` → `hk.gh-proxy.org`），**任意环节失败自动回退官方 GitHub**，无需手动填写镜像地址；同时仓库 `git push` 固定直连官方 GitHub，避免凭据经过第三方镜像。
+
+### Linux / 飞牛 OS / 阿里云（一键部署）
 
 默认不设代理、`EDITOR=nano`、不装 Homebrew/uv：
 
 ```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply --promptDefaults amingnn
+sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)"
 exec zsh -l
 ```
 
-如需交互式自定义代理或编辑器，去掉 `--promptDefaults` 即可。
+如需交互式自定义代理或编辑器，在命令末尾追加 `-- --interactive` 即可；若入口 `gh-proxy.org` 临时不可达，把前缀换成 `ghfast.top` 或去掉前缀直连官方即可。
 
 ### macOS（完整环境）
+
+运行同一条引导命令会自动进入 macOS 交互式部署；如本机已有代理也可直接走官方入口：
 
 ```shell
 sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply amingnn
@@ -27,10 +31,10 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply amingnn
 
 ### 一次性临时环境
 
-应用配置后不保留 `chezmoi`：
+应用配置后不保留 `chezmoi`（在引导命令末尾追加 `-- --one-shot`）：
 
 ```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --one-shot --promptDefaults amingnn
+sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --one-shot
 ```
 
 ### 日常同步与修改
@@ -40,6 +44,8 @@ chezmoi update                       # 拉取远端并应用最新配置
 chezmoi diff --exclude externals     # 预览变更（排除 OMZ 外部插件）
 chezmoi apply -v                     # 应用变更
 ```
+
+> 若后续某一镜像失效导致 `chezmoi update` 拉取失败，重新运行上方一键部署命令即可自动探测并切换到可用源（含官方 GitHub）。
 
 本地差异化参数（代理、编辑器、是否安装软件等）保存在 `~/.config/chezmoi/chezmoi.yaml`，私密密钥保存在 `~/.api`（仅首次创建，不纳入 Git 管理）。
 
