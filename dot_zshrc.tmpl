@@ -25,6 +25,11 @@ plugins=(
 
 source "$ZSH/oh-my-zsh.sh"
 
+# 在 SSH 或非 macOS 环境下前置黄色主机名，便于区分远程/NAS 与本机
+if [[ -n "${SSH_CONNECTION:-}" || "$OSTYPE" != darwin* ]]; then
+  PROMPT="%{$fg_bold[yellow]%}[%m]%{$reset_color%} ${PROMPT}"
+fi
+
 # 环境变量，别名，api
 [ -f "$HOME/.exports" ] && . "$HOME/.exports"
 [ -f "$HOME/.alias" ] && . "$HOME/.alias"
