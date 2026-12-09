@@ -55,6 +55,8 @@ chezmoi apply -v                     # 应用变更
 | `~/.zprofile` | 登录 Shell 环境初始化（按平台加载 Homebrew / OrbStack） |
 | `~/.exports` | 环境变量：`PATH`（含 `~/bin`、`~/.local/bin`）、`EDITOR`（Linux 默认 `nano`，macOS 默认 `code`）、可选代理 |
 | `~/.alias` | 常用 `chezmoi` / `git` / 工具别名 |
+| `~/.ssh/config` | 通用 SSH 配置（加载 `~/.ssh/config.local` 私有主机清单与 256 色兜底） |
+| `~/.ssh/authorized_keys` | 免密登录公钥清单（仅 Linux 同步） |
 | `~/.api` | 首次应用时自动创建的空密钥文件（权限 `600`，不受 chezmoi 覆盖） |
 | `~/.oh-my-zsh/` | Oh My Zsh 本体及自动补全、语法高亮插件（通过 `.chezmoiexternal.toml` 拉取） |
 

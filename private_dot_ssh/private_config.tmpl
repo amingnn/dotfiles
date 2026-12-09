@@ -1,0 +1,13 @@
+{{- if eq .chezmoi.os "darwin" -}}
+# Added by OrbStack: 'orb' SSH host for Linux machines
+# This only works if it's at the top of ssh_config (before any Host blocks).
+# This won't be added again if you remove it.
+Include ~/.orbstack/ssh/config
+
+{{ end -}}
+# 本机私有主机配置（不纳入 Git 管理，避免在公开仓库暴露真实 IP）
+Include ~/.ssh/config.local
+
+# 兜底规则，确保所有终端都使用 256 色模式防止 Ghostty SSH 时出现错误
+Host *
+    SetEnv TERM=xterm-256color
