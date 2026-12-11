@@ -1,81 +1,113 @@
-# Dotfiles
+# 个人 dotfiles
 
-基于 [chezmoi](https://www.chezmoi.io/) 管理的个人 dotfiles：
-- **Linux / 飞牛 OS（fnOS）**：轻量模式，仅同步 Zsh + Oh My Zsh 及 Shell 基础配置，不装多余软件。
-- **macOS**：完整模式，额外同步 Git / npm / 工具脚本 / 桌面应用配置，并按需安装 Homebrew、常用软件与 `uv`。
+使用 chezmoi 同步 Mac、Linux 和 Windows 的个人配置，并按软件清单安装应用。
 
----
+## 配置清单
 
-## 快速使用
+带 * 的配置在完整部署时填写。
 
-内置多路国内镜像（`gh-proxy.org` → `ghfast.top` → `hk.gh-proxy.org`），**任意环节失败自动回退官方 GitHub**，无需手动填写镜像地址；同时仓库 `git push` 固定直连官方 GitHub，避免凭据经过第三方镜像。
+| 配置 | 内容 | Mac | Linux | Windows |
+|---|---|:---:|:---:|:---:|
+| Shell 配置 | Zsh、Oh My Zsh、环境变量和别名 | 是 | 是 | - |
+| SSH 配置 | 通用连接配置，本机地址和密钥自行填写 | 是 | 是 | 是 |
+| SSH 登录公钥 | 允许登录的公钥清单 | - | 是 | - |
+| AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
+| 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
+| 代理配置 | Git、npm、Shell 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
+| 桌面应用配置 | Ghostty、Snipaste 等配置 | 是 | - | - |
 
-### Linux / 飞牛 OS / 阿里云（一键部署）
 
-默认不设代理、`EDITOR=nano`、不装 Homebrew/uv：
 
-```shell
-sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)"
-exec zsh -l
+## 快速开始
+
+API 密钥、代理订阅和账号登录需要自行填写或完成。
+
+### 快速部署
+
+同步基础配置并安装软件清单，跳过用户信息和代理配置。
+
+Mac 和 Linux：
+
+```sh
+sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --promptDefaults
 ```
 
-如需交互式自定义代理或编辑器，在命令末尾追加 `-- --interactive` 即可；若入口 `gh-proxy.org` 临时不可达，把前缀换成 `ghfast.top` 或去掉前缀直连官方即可。
+Windows（PowerShell，先安装 Git 和 chezmoi）：
 
-### macOS（完整环境）
-
-运行同一条引导命令会自动进入 macOS 交互式部署；如本机已有代理也可直接走官方入口：
-
-```shell
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply amingnn
+```powershell
+chezmoi init --apply --promptDefaults amingnn
 ```
 
-### 一次性临时环境
+### 完整部署
 
-应用配置后不保留 `chezmoi`（在引导命令末尾追加 `-- --one-shot`）：
+同步基础配置并安装软件清单，交互填写 Git 用户名、邮箱和代理地址。默认值参考本机，代理地址要按目标设备确认。
 
-```shell
-sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --one-shot
+Mac 和 Linux：
+
+```sh
+sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --interactive
 ```
 
-### 日常同步与修改
+Windows（PowerShell）：
 
-```shell
-chezmoi update                       # 拉取远端并应用最新配置
-chezmoi diff --exclude externals     # 预览变更（排除 OMZ 外部插件）
-chezmoi apply -v                     # 应用变更
+```powershell
+chezmoi init --apply amingnn
 ```
 
-> 若后续某一镜像失效导致 `chezmoi update` 拉取失败，重新运行上方一键部署命令即可自动探测并切换到可用源（含官方 GitHub）。
+提示部署方式时输入 `full`。代理输入 `none` 可关闭代理。Mac 默认安装 Homebrew 和软件清单。完整部署的用户信息和代理默认值来自这台 Mac。
 
-本地差异化参数（代理、编辑器、是否安装软件等）保存在 `~/.config/chezmoi/chezmoi.yaml`，私密密钥保存在 `~/.api`（仅首次创建，不纳入 Git 管理）。
+Windows 首次部署前，运行 `winget install --id Git.Git --exact` 和 `winget install --id twpayne.chezmoi --exact`，然后重新打开 PowerShell。
 
----
+上述命令用于首次部署。已有仓库执行引导脚本时会更新现有配置；需要重新选择部署方式，可运行 `chezmoi init --prompt`，确认后执行 `chezmoi apply`。
 
-## 涉及文件
+Linux Docker 代理生成在 `~/.config/docker-proxy/http-proxy.conf`。确认内容后，按需安装到 systemd 并重启 Docker：
 
-### 全平台同步（Linux / 飞牛 OS 仅同步以下内容）
+```sh
+sudo install -D -m 600 ~/.config/docker-proxy/http-proxy.conf /etc/systemd/system/docker.service.d/http-proxy.conf
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+```
 
-| 目标路径 | 说明 |
-| --- | --- |
-| `~/.zshrc` | Oh My Zsh 入口与插件（`git`、`aliases`、`zsh-autosuggestions`、`zsh-syntax-highlighting`） |
-| `~/.zprofile` | 登录 Shell 环境初始化（按平台加载 Homebrew / OrbStack） |
-| `~/.exports` | 环境变量：`PATH`（含 `~/bin`、`~/.local/bin`）、`EDITOR`（Linux 默认 `nano`，macOS 默认 `code`）、可选代理 |
-| `~/.alias` | 常用 `chezmoi` / `git` / 工具别名 |
-| `~/.ssh/config` | 通用 SSH 配置（加载 `~/.ssh/config.local` 私有主机清单与 256 色兜底） |
-| `~/.ssh/authorized_keys` | 免密登录公钥清单（仅 Linux 同步） |
-| `~/.api` | 首次应用时自动创建的空密钥文件（权限 `600`，不受 chezmoi 覆盖） |
-| `~/.oh-my-zsh/` | Oh My Zsh 本体及自动补全、语法高亮插件（通过 `.chezmoiexternal.toml` 拉取） |
+## 文件树
 
-> Linux 仅在缺少 `git` / `zsh` 时尝试通过系统包管理器补齐，并在首次应用后尝试 `chsh` 切换默认 Shell 为 `zsh`。
+```text
+dotfiles/
+├── .chezmoi.yaml.tmpl          本机参数
+├── .chezmoidata/packages.yaml  软件清单
+├── .chezmoiscripts/            初始化和安装脚本
+├── dot_zshrc.tmpl              Zsh 入口（Mac、Linux）
+├── dot_env.tmpl                环境变量（Mac、Linux）
+├── dot_alias                   命令别名（Mac、Linux）
+├── private_dot_ssh/            SSH 配置
+├── AI/
+│   ├── AGENTS.md               AI 通用规则
+│   └── 人物性格/               角色正文和头像
+├── bin/                        Mac 工具脚本
+└── dot_config/docker-proxy/    Linux Docker 代理模板
+```
 
-### 仅 macOS 额外同步
+## 安装的应用
 
-| 目标路径 | 说明 |
-| --- | --- |
-| `~/.gitconfig` / `~/.gitignore` | Git 用户信息、编辑器、可选代理与全局忽略规则 |
-| `~/.npmrc` | npm 镜像源与可选代理 |
-| `~/bin/` | 个人脚本（`get`、`show_models`、`reset_navicat.sh`） |
-| `~/Library/Application Support/com.mitchellh.ghostty/` | Ghostty 终端配置 |
-| `~/.snipaste/config.ini` | Snipaste 配置 |
-| `~/.conda_init` | Conda 初始化脚本 |
-| `.chezmoidata/packages.yaml` | macOS Homebrew formula / cask 软件清单 |
+软件清单保存在 `.chezmoidata/packages.yaml`。
+
+### Mac
+
+- 命令行：chezmoi、uv、Bun、GitHub CLI、Node.js、fd、MySQL、Fastfetch、Rust。
+- 应用：CC Switch、Obsidian、Claude、Ghostty、Snipaste、Cherry Studio、Cursor、网易云音乐、Raycast、有道词典、OrbStack、OBS Studio、Navicat Premium。
+
+### Linux
+
+无软件清单。初始化时按需安装 Git 和 Zsh，并部署 Oh My Zsh、zsh-autosuggestions、zsh-syntax-highlighting。
+
+### Windows
+
+- WinGet：FlClash、Tailscale、OneDrive、Git、PowerToys、VS Code、7-Zip、Snipaste。
+
+## 日常维护
+
+- 修改配置：`chezmoi edit <目标路径>`
+- 预览改动：`chezmoi diff --exclude externals`
+- 应用改动：`chezmoi apply`
+- 进入仓库：`chezmoi cd`
+- 更新到已发布版本：`chezmoi update`
+- 修改安装应用：编辑 `.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。

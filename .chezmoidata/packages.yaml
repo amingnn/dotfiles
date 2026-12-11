@@ -28,3 +28,14 @@ packages:
         - orbstack
         - obs
         - navicat-premium
+
+  windows:
+    winget:
+      - chen08209.FlClash
+      - Tailscale.Tailscale
+      - Microsoft.OneDrive
+      - Git.Git
+      - Microsoft.PowerToys
+      - Microsoft.VisualStudioCode
+      - 7zip.7zip
+      - liule.Snipaste

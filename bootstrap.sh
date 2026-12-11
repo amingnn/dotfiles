@@ -32,8 +32,8 @@ usage() {
 
 选项:
   -b, --bin-dir <目录>   chezmoi 安装目录（默认：$HOME/.local/bin）
-  -i, --interactive      交互模式（Linux 默认跳过提示，加此参数可自定义代理/编辑器）
-      --promptDefaults   非交互模式（使用平台默认参数，Linux 默认启用）
+  -i, --interactive      完整部署（填写用户信息和代理）
+      --promptDefaults   快速部署（跳过用户信息和代理）
       --one-shot         一次性临时部署（应用后自动清理 chezmoi 与源码目录）
       --branch <分支>    指定初始化分支（也可通过 DOTFILES_BRANCH 指定）
   -v, --verbose          输出 chezmoi 详细日志

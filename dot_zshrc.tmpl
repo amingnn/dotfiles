@@ -31,7 +31,7 @@ if [[ -n "${SSH_CONNECTION:-}" || "$OSTYPE" != darwin* ]]; then
 fi
 
 # 环境变量，别名，api
-[ -f "$HOME/.exports" ] && . "$HOME/.exports"
+[ -f "$HOME/.env" ] && . "$HOME/.env"
 [ -f "$HOME/.alias" ] && . "$HOME/.alias"
 [ -f "$HOME/.api" ] && . "$HOME/.api"
 

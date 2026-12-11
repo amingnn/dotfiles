@@ -1,18 +1,30 @@
+
 {{- $isDarwin := eq .chezmoi.os "darwin" -}}
-{{- $defaultProxy := "" -}}
+{{- $defaultProxy := "http://127.0.0.1:7890" -}}
 {{- $defaultEditor := "nano" -}}
 {{- if $isDarwin -}}
 {{-   $defaultProxy = "http://127.0.0.1:7890" -}}
 {{-   $defaultEditor = "code" -}}
 {{- end -}}
 
-{{- $proxy := promptStringOnce . "proxy" "HTTP/HTTPS 代理地址（留空则不启用）" $defaultProxy -}}
+{{- $mode := promptStringOnce . "deploymentMode" "输入 full 启用用户信息和代理，按回车快速部署" "quick" -}}
+{{- $includePersonal := eq (lower $mode) "full" -}}
+{{- $name := "" -}}
+{{- $email := "" -}}
+{{- $proxy := "" -}}
+{{- if $includePersonal -}}
+{{-   $name = promptStringOnce . "name" "Git 用户名" "Aming" -}}
+{{-   $email = promptStringOnce . "email" "Git 邮箱" "item_aming@163.com" -}}
+{{-   $proxy = promptStringOnce . "proxy" "HTTP/HTTPS 代理地址（输入 none 不启用）" $defaultProxy -}}
+{{-   if eq (lower $proxy) "none" -}}{{- $proxy = "" -}}{{- end -}}
+{{- end -}}
+{{- if $includePersonal -}}{{- $defaultEditor = "code" -}}{{- end -}}
 {{- $editor := promptStringOnce . "editor" "默认编辑器" $defaultEditor -}}
 {{- $installHomebrew := false -}}
 {{- $installUv := false -}}
 {{- if $isDarwin -}}
-{{-   $installHomebrew = promptBoolOnce . "installHomebrew" "是否安装 Homebrew 及 brew 软件包" true -}}
-{{-   $installUv = promptBoolOnce . "installUv" "是否安装 uv (Python 包管理器)" true -}}
+{{-   $installHomebrew = true -}}
+{{-   $installUv = true -}}
 {{- end -}}
 
 diff:
@@ -25,12 +37,16 @@ edit:
 {{- end }}
 
 data:
-  name: "Aming"
-  email: "item_aming@163.com"
+  deploymentMode: {{ $mode | quote }}
+  includePersonal: {{ $includePersonal }}
+  name: {{ $name | quote }}
+  email: {{ $email | quote }}
   proxy: {{ $proxy | quote }}
   editor: {{ $editor | quote }}
   installHomebrew: {{ $installHomebrew }}
   installUv: {{ $installUv }}
+{{ if and (eq .chezmoi.os "linux") (index . "dockerProxy") }}  dockerProxy: {{ .dockerProxy | toJson }}
+{{ end }}
 
 # chezmoi 支持在源目录发生变更时自动 git commit / push（默认关闭）。
 # git:

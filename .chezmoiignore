@@ -41,12 +41,38 @@ bootstrap.sh
 {{ end -}}
 
 {{ if ne .chezmoi.os "darwin" -}}
-# 非 macOS 平台仅同步 Shell 与 Oh My Zsh 配置，忽略桌面/工具/Git/npm 配置
 Library/**
 .snipaste/**
 .conda_init
+bin/**
+{{ end -}}
+
+{{ if ne .chezmoi.os "windows" -}}
+dotfiles
+dotfiles/**
+{{ else -}}
+.alias
+.env
+.zshrc
+.zprofile
+.oh-my-zsh
+.oh-my-zsh/**
+.chezmoiscripts/*.sh
+bin
+Library
+.snipaste
+{{ end -}}
+{{ if ne .chezmoi.os "windows" -}}
+.chezmoiscripts/*.ps1
+{{ end -}}
+{{ if or (ne .chezmoi.os "linux") (and (not (index . "dockerProxy")) (not (index . "proxy"))) -}}
+.config
+.config/docker-proxy
+.config/docker-proxy/**
+{{ end -}}
+
+{{ if and (hasKey . "includePersonal") (not .includePersonal) -}}
 .gitconfig
 .gitignore
 .npmrc
-bin/**
 {{ end -}}

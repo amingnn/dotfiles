@@ -1,0 +1,11 @@
+{{ if eq .chezmoi.os "windows" -}}
+$ErrorActionPreference = 'Stop'
+Get-Command winget -ErrorAction Stop | Out-Null
+{{ range .packages.windows.winget }}
+winget install --id '{{ . }}' --exact --source winget --no-upgrade --accept-package-agreements --accept-source-agreements
+if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 0x8A150061) {
+    throw "WinGet install failed for {{ . }} ($LASTEXITCODE)"
+}
+{{ end -}}
+exit 0
+{{ end -}}

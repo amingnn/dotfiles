@@ -1,0 +1,7 @@
+[Service]
+{{ $dockerProxy := index . "dockerProxy" | default (dict "HTTP_PROXY" (index . "proxy") "HTTPS_PROXY" (index . "proxy") "NO_PROXY" "localhost,127.0.0.1,::1") -}}
+{{ range $name, $value := $dockerProxy -}}
+{{ if not (has $name (list "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY")) }}{{ fail "未知的 Docker 代理变量" }}{{ end -}}
+{{ if regexMatch "[[:cntrl:]]" $value }}{{ fail "Docker 代理不能含控制字符" }}{{ end -}}
+Environment={{ printf "%s=%s" $name ($value | replace "%" "%%") | quote }}
+{{ end -}}
