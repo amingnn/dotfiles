@@ -83,12 +83,16 @@ dotfiles/
 ├── dot_env.tmpl                环境变量（Mac、Linux）
 ├── dot_alias                   命令别名（Mac、Linux）
 ├── private_dot_ssh/            SSH 配置
-├── AI/
+├── dot_agents/
 │   ├── AGENTS.md               AI 通用规则
 │   └── 人物性格/               角色正文和头像
 ├── bin/                        Mac 工具脚本
 └── dot_config/docker-proxy/    Linux Docker 代理模板
 ```
+
+## 共享配置
+
+- Claude Code、Codex、Antigravity 和 DeepSeek Harness 通过软链接共享 `~/.agents/AGENTS.md` 和 `~/.agents/skills/`。Skills 由独立仓库管理，chezmoi 只创建链接。
 
 ## 安装的应用
 

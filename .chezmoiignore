@@ -76,3 +76,7 @@ Library
 .gitignore
 .npmrc
 {{ end -}}
+
+# Skills 由独立仓库管理，只部署各工具的软链接
+.agents/skills
+.agents/skills/**
