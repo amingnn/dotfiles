@@ -96,8 +96,11 @@ dotfiles/
 
 ### Mac
 
-- 命令行：chezmoi、uv、Bun、GitHub CLI、Node.js、fd、MySQL、Fastfetch、Rust。
-- 应用：CC Switch、Obsidian、Claude、Ghostty、Snipaste、Cherry Studio、Cursor、网易云音乐、Raycast、有道词典、OrbStack、OBS Studio、Navicat Premium。
+- 命令行：chezmoi、uv、fastfetch、fd、GitHub CLI、git-cliff。Git 使用系统自带版本。
+- AI：ChatGPT、Claude、Cherry Studio、DeepSeek Harness、CC Switch。
+- 开发：Visual Studio Code、Antigravity、Ghostty、OrbStack。
+- 网络与同步：FlClash、Tailscale、UURemote、Microsoft Edge、OneDrive。
+- 桌面工具：Snipaste、Raycast、MonitorControl、Pearcleaner。
 
 ### Linux
 
@@ -105,7 +108,7 @@ dotfiles/
 
 ### Windows
 
-- WinGet：FlClash、Tailscale、OneDrive、Git、PowerToys、VS Code、7-Zip、Snipaste。
+- WinGet：FlClash、Tailscale、OneDrive、Git、PowerToys、VS Code、7-Zip、Snipaste、网易云音乐、UU 远程、搜狗输入法、微信、TranslucentTB、有道翻译。
 
 ## 日常维护
 
@@ -115,3 +118,4 @@ dotfiles/
 - 进入仓库：`chezmoi cd`
 - 更新到已发布版本：`chezmoi update`
 - 修改安装应用：编辑 `.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。
+- 查看 Windows 软件更新：`winget upgrade`。更新单个软件：`winget upgrade --id <软件 ID> --exact`。清单安装会跳过已安装应用的升级。

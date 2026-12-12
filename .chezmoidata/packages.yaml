@@ -4,30 +4,32 @@ packages:
     homebrew:
       taps:
         - farion1231/ccswitch
-        - oven-sh/bun
+        - chen08209/tap
       brew:
         - chezmoi
-        - oven-sh/bun/bun
-        - gh
-        - node
-        - fd
-        - mysql
         - fastfetch
-        - rust
+        - fd
+        - gh
+        - git-cliff
       casks:
-        - cc-switch
-        - obsidian
+        - chatgpt
         - claude
-        - ghostty
-        - snipaste
         - cherry-studio
-        - cursor
-        - neteasemusic
-        - raycast
-        - youdaodict
+        - deepseek-harness
+        - cc-switch
+        - visual-studio-code
+        - antigravity
+        - ghostty
         - orbstack
-        - obs
-        - navicat-premium
+        - chen08209/tap/flclash
+        - tailscale-app
+        - uuremote
+        - microsoft-edge
+        - onedrive
+        - snipaste
+        - raycast
+        - monitorcontrol
+        - pearcleaner
 
   windows:
     winget:
@@ -39,3 +41,9 @@ packages:
       - Microsoft.VisualStudioCode
       - 7zip.7zip
       - liule.Snipaste
+      - NetEase.CloudMusic
+      - NetEase.UURemote
+      - Sogou.SogouInput
+      - Tencent.WeChat.Universal
+      - CharlesMilette.TranslucentTB
+      - Youdao.YoudaoTranslate

@@ -1,0 +1,14 @@
+﻿{{ if eq .chezmoi.os "windows" -}}
+Write-Host '[chezmoi] 安装与配置完成。'
+$readmePath = '{{ .chezmoi.sourceDir | replace "'" "''" }}\README.md'
+$readmeUrl = ([Uri]$readmePath).AbsoluteUri
+if ([Console]::IsOutputRedirected) {
+    Write-Host "配置目录和应用清单：$readmeUrl"
+} else {
+    $escape = [char]27
+    $link = '{0}]8;;{1}{0}\README{0}]8;;{0}\' -f $escape, $readmeUrl
+    Write-Host "配置目录和应用清单：$link"
+}
+Write-Host '本地配置仓库：{{ .chezmoi.sourceDir | replace "'" "''" }}'
+Write-Host '如需使用 API 或代理，请检查应用中的 API 配置和 FlClash 订阅，未配置时自行填写。'
+{{ end -}}

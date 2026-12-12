@@ -25,7 +25,17 @@ fi
 {{- end }}
 
 echo ""
-echo "[chezmoi] 首次配置完成！"
-echo "  - 立即进入 zsh：exec zsh -l（或重新 SSH 登录）"
-echo "  - 修改本地配置：~/.config/chezmoi/chezmoi.yaml"
-echo "  - 填写私密密钥：~/.api"
+echo "[chezmoi] 安装与配置完成。"
+{{- if eq .chezmoi.os "darwin" }}
+readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.sourceDir | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
+{{- else }}
+readme_url='https://github.com/amingnn/dotfiles#readme'
+{{- end }}
+if [ -t 1 ]; then
+  printf '  配置目录和应用清单：\033]8;;%s\033\\README\033]8;;\033\\\n' "$readme_url"
+else
+  printf '  配置目录和应用清单：%s\n' "$readme_url"
+fi
+printf '  本地配置仓库：%s\n' {{ .chezmoi.sourceDir | quote }}
+echo "  如需使用 API 或代理，请检查 ~/.api 和 FlClash 订阅，未配置时自行填写。"
+echo "  重新打开终端或运行 exec zsh -l 加载配置。"
