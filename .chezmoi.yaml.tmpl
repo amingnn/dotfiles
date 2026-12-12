@@ -7,7 +7,12 @@
 {{-   $defaultEditor = "code" -}}
 {{- end -}}
 
-{{- $mode := promptStringOnce . "deploymentMode" "输入 full 启用用户信息和代理，按回车快速部署" "quick" -}}
+{{- $mode := "" -}}
+{{- if eq (env "DOTFILES_DEPLOYMENT_MODE") "full" -}}
+{{-   $mode = "full" -}}
+{{- else -}}
+{{-   $mode = promptStringOnce . "deploymentMode" "输入 full 启用用户信息和代理，按回车快速部署" "quick" -}}
+{{- end -}}
 {{- $includePersonal := eq (lower $mode) "full" -}}
 {{- $name := "" -}}
 {{- $email := "" -}}

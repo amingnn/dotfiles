@@ -305,7 +305,11 @@ run_chezmoi_init() {
     set -- "$@" --branch "$REPO_BRANCH"
   fi
   set -- "$@" "$target_url"
-  "$CHEZMOI_BIN" "$@"
+  if [ "$INTERACTIVE_EXPLICIT" = "1" ] && [ "$USE_PROMPT_DEFAULTS" = "0" ]; then
+    DOTFILES_DEPLOYMENT_MODE=full "$CHEZMOI_BIN" "$@"
+  else
+    "$CHEZMOI_BIN" "$@"
+  fi
 }
 
 run_chezmoi_apply() {
@@ -454,6 +458,9 @@ main() {
           fi
           ;;
       esac
+    fi
+    if [ "$INTERACTIVE_EXPLICIT" = "1" ] && [ "$USE_PROMPT_DEFAULTS" = "0" ]; then
+      DOTFILES_DEPLOYMENT_MODE=full "$CHEZMOI_BIN" init --prompt
     fi
     run_chezmoi_update
     return 0

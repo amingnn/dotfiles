@@ -35,12 +35,15 @@ sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/aming
 Windows（PowerShell，先安装 Git 和 chezmoi）：
 
 ```powershell
+winget install --id Git.Git --exact
+winget install --id twpayne.chezmoi --exact
+
 chezmoi init --apply --promptDefaults amingnn
 ```
 
 ### 完整部署
 
-同步基础配置并安装软件清单，交互填写 Git 用户名、邮箱和代理地址。默认值参考本机，代理地址要按目标设备确认。
+同步基础配置并安装软件清单，交互填写 Git 用户名、邮箱和代理地址。
 
 Mac 和 Linux：
 
@@ -51,12 +54,13 @@ sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/aming
 Windows（PowerShell）：
 
 ```powershell
+winget install --id Git.Git --exact
+winget install --id twpayne.chezmoi --exact
+
 chezmoi init --apply amingnn
 ```
 
-提示部署方式时输入 `full`。代理输入 `none` 可关闭代理。Mac 默认安装 Homebrew 和软件清单。完整部署的用户信息和代理默认值来自这台 Mac。
-
-Windows 首次部署前，运行 `winget install --id Git.Git --exact` 和 `winget install --id twpayne.chezmoi --exact`，然后重新打开 PowerShell。
+Mac 和 Linux 的 `--interactive` 直接进入完整部署。Windows 提示部署方式时输入 `full`。代理输入 `none` 可关闭代理。Mac 默认安装 Homebrew 和软件清单。完整部署的用户信息和代理默认值来自这台 Mac。
 
 上述命令用于首次部署。已有仓库执行引导脚本时会更新现有配置；需要重新选择部署方式，可运行 `chezmoi init --prompt`，确认后执行 `chezmoi apply`。
 
