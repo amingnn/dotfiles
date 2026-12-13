@@ -1,0 +1,78 @@
+{{ printf "\uFEFF" }}{{ if eq .chezmoi.os "windows" -}}
+{{- $selected := list "core" -}}
+{{- if hasKey . "winGroups" -}}
+{{-   $selected = .winGroups -}}
+{{- end -}}
+$ErrorActionPreference = 'Stop'
+Get-Command winget -ErrorAction Stop | Out-Null
+
+# winget 退出码为 HRESULT，$LASTEXITCODE 是有符号 Int32，用 [int] 强转符号
+$SKIP   = @([int]0x8A150061, [int]0x8A15010D, [int]0x8A15010E)
+$REBOOT = @([int]0x8A150109, [int]0x8A15010A, [int]0x8A15010B)
+
+# 查安装目录用的显示名关键字（新增包建议补充，否则退回 ID 末段模糊匹配）
+$display = @{
+  'Microsoft.VisualStudioCode' = 'Visual Studio Code'
+  'DeepSeek.DeepSeekHarness'   = 'DeepSeek Harness'
+  'farion1231.CC-Switch'       = 'CC Switch'
+  'GitHub.cli'                 = 'GitHub CLI'
+  'Tencent.WeChat.Universal'   = 'Weixin'
+}
+
+function Get-InstallLocation([string]$Id) {
+    $kw = $display[$Id]
+    if ([string]::IsNullOrEmpty($kw)) { $kw = ($Id -split '\.')[-1] }
+    $paths = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    )
+    foreach ($p in $paths) {
+        $e = Get-ItemProperty $p -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -and (($_.DisplayName -like "*$kw*") -or ($_.InstallLocation -like "*$kw*")) } |
+            Select-Object -First 1
+        if ($e -and $e.InstallLocation) { return $e.InstallLocation.Trim().Trim('"').TrimEnd('\') }
+    }
+    # portable/zip 包没有 ARP 项，回退到 WinGet Packages 目录
+    $pkg = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "$Id*" } | Select-Object -First 1
+    if ($pkg) { return $pkg.FullName }
+    return $null
+}
+
+$report = New-Object System.Collections.Generic.List[object]
+
+Write-Host ''
+Write-Host '[chezmoi] 开始安装软件清单...'
+
+{{ range $group, $ids := .packages.windows.groups -}}
+{{- if has $group $selected -}}
+Write-Host ''
+Write-Host ('[chezmoi] --- {{ $group }} ---')
+{{ range $ids -}}
+winget install --id '{{ . }}' --exact --source winget --no-upgrade --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+$code = $LASTEXITCODE
+if ($code -eq 0) {
+    $status = 'installed'
+    Write-Host "[chezmoi] 安装  {{ . }}"
+} elseif ($code -in $SKIP) {
+    $status = 'skipped'
+    Write-Host "[chezmoi] 跳过  {{ . }}"
+} elseif ($code -in $REBOOT) {
+    $status = 'reboot'
+    Write-Host "[chezmoi] 重启  {{ . }}"
+} else {
+    $status = 'failed'
+    Write-Host "[chezmoi] 失败  {{ . }} (exit $code)"
+}
+$report.Add([pscustomobject]@{ id = '{{ . }}'; status = $status; location = (Get-InstallLocation '{{ . }}') })
+{{ end -}}
+{{- end -}}
+{{ end -}}
+
+$report | ConvertTo-Json -Compress | Set-Content -Path (Join-Path $env:TEMP 'chezmoi-winget-report.json') -Encoding UTF8
+
+$failedCount = @($report | Where-Object { $_.status -eq 'failed' }).Count
+if ($failedCount -gt 0) { exit 1 }
+exit 0
+{{ end -}}

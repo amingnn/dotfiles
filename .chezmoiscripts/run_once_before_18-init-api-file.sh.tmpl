@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+{{ if eq .chezmoi.os "windows" }}
+exit 0
+{{ end }}
+
 api_file="$HOME/.api"
 
 if [ -f "$api_file" ]; then

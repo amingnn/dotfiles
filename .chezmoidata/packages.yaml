@@ -6,44 +6,61 @@ packages:
         - farion1231/ccswitch
         - chen08209/tap
       brew:
-        - chezmoi
-        - fastfetch
-        - fd
-        - gh
-        - git-cliff
+        - chezmoi        # chezmoi：dotfiles 管理器
+        - fastfetch      # fastfetch：快速获取系统信息
+        - fd             # fd：查找文件
+        - gh             # GitHub CLI：GitHub 命令行
+        - git-cliff      # git-cliff：生成 CHANGELOG
       casks:
-        - chatgpt
-        - claude
-        - cherry-studio
-        - deepseek-harness
-        - cc-switch
-        - visual-studio-code
-        - antigravity
-        - ghostty
-        - orbstack
-        - chen08209/tap/flclash
-        - tailscale-app
-        - uuremote
-        - microsoft-edge
-        - onedrive
-        - snipaste
-        - raycast
-        - monitorcontrol
-        - pearcleaner
+        - raycast              # Raycast：启动器
+        - ghostty              # Ghostty：终端
+        - visual-studio-code   # VS Code：代码编辑器
+        - orbstack             # OrbStack：Docker 桌面
+        - chen08209/tap/flclash   # FlClash：代理客户端
+        - tailscale-app        # Tailscale：内网组网
+        - microsoft-edge       # Edge：浏览器
+        - onedrive             # OneDrive：云同步
+        - snipaste             # Snipaste：截图贴图
+        - uuremote             # UU 远程：远程控制
+        - monitorcontrol       # MonitorControl：显示器控制
+        - pearcleaner          # Pearcleaner：卸载清理
+        # AI
+        - cc-switch            # CC Switch：AI 账号切换
+        - deepseek-harness     # DeepSeek Harness：AI 助手
+        - antigravity          # Antigravity：AI IDE
+        - chatgpt              # ChatGPT：AI 对话
+        - claude               # Claude：AI 对话
+
+  linux:
+    apt:
+      - fastfetch
+      - fd-find
+    dnf:
+      - fastfetch
+      - fd-find
 
   windows:
-    winget:
-      - chen08209.FlClash
-      - Tailscale.Tailscale
-      - Microsoft.OneDrive
-      - Git.Git
-      - Microsoft.PowerToys
-      - Microsoft.VisualStudioCode
-      - 7zip.7zip
-      - liule.Snipaste
-      - NetEase.CloudMusic
-      - NetEase.UURemote
-      - Sogou.SogouInput
-      - Tencent.WeChat.Universal
-      - CharlesMilette.TranslucentTB
-      - Youdao.YoudaoTranslate
+    groups:
+      core:
+        - Git.Git              # Git：版本控制
+        - Microsoft.PowerToys  # PowerToys：系统增强工具
+        - Bandisoft.Bandizip   # Bandizip：压缩软件
+        - chen08209.FlClash
+        - Tailscale.Tailscale
+        - Microsoft.OneDrive
+        - Microsoft.VisualStudioCode
+        - Fastfetch-cli.Fastfetch
+        - astral-sh.uv         # uv：Python 包管理器
+        - GitHub.cli
+        - liule.Snipaste
+      ai:
+        - DeepSeek.DeepSeekHarness
+        - OpenAI.ChatGPT
+        - Google.Antigravity
+        - farion1231.CC-Switch
+      office:
+        - Tencent.WeChat.Universal        # 微信：即时通讯
+        - Youdao.YoudaoTranslate          # 有道翻译：词典翻译
+        - CharlesMilette.TranslucentTB    # TranslucentTB：任务栏透明
+        - NetEase.UURemote
+        - NetEase.CloudMusic              # 网易云音乐：音乐播放

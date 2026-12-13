@@ -1,68 +1,29 @@
 # 个人 dotfiles
 
-使用 chezmoi 同步 Mac、Linux 和 Windows 的个人配置，并按软件清单安装应用。
-
-## 配置清单
-
-带 * 的配置在完整部署时填写。
-
-| 配置 | 内容 | Mac | Linux | Windows |
-|---|---|:---:|:---:|:---:|
-| Shell 配置 | Zsh、Oh My Zsh、环境变量和别名 | 是 | 是 | - |
-| SSH 配置 | 通用连接配置，本机地址和密钥自行填写 | 是 | 是 | 是 |
-| SSH 登录公钥 | 允许登录的公钥清单 | - | 是 | - |
-| AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
-| 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
-| 代理配置 | Git、npm、Shell 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
-| 桌面应用配置 | Ghostty、Snipaste 等配置 | 是 | - | - |
-
-
+使用 chezmoi 同步 Mac、Linux、Windows 的个人配置，并按软件清单自动安装应用。
 
 ## 快速开始
 
-API 密钥、代理订阅和账号登录需要自行填写或完成。
+部署时选择一个档位（快速 / 全量 / 可选），可选档再按分类勾选，core 始终包含。档位与分类见下方[内容一览](#内容一览)。
 
-### 快速部署
-
-同步基础配置并安装软件清单，跳过用户信息和代理配置。
-
-Mac 和 Linux：
+Mac / Linux：
 
 ```sh
-sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --promptDefaults
+# 自动安装git，uv，xx（如果有） 并部署 
+sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)"
 ```
 
-Windows（PowerShell，先安装 Git 和 chezmoi）：
+Windows（PowerShell，先装 Git 和 chezmoi，再进档位选择）：
 
 ```powershell
 winget install --id Git.Git --exact
 winget install --id twpayne.chezmoi --exact
 
-chezmoi init --apply --promptDefaults amingnn
-```
-
-### 完整部署
-
-同步基础配置并安装软件清单，交互填写 Git 用户名、邮箱和代理地址。
-
-Mac 和 Linux：
-
-```sh
-sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)" -- --interactive
-```
-
-Windows（PowerShell）：
-
-```powershell
-winget install --id Git.Git --exact
-winget install --id twpayne.chezmoi --exact
-
+# 需重启 powershell 重置环境
 chezmoi init --apply amingnn
 ```
 
-Mac 和 Linux 的 `--interactive` 直接进入完整部署。Windows 提示部署方式时输入 `full`。代理输入 `none` 可关闭代理。Mac 默认安装 Homebrew 和软件清单。完整部署的用户信息和代理默认值来自这台 Mac。
-
-上述命令用于首次部署。已有仓库执行引导脚本时会更新现有配置；需要重新选择部署方式，可运行 `chezmoi init --prompt`，确认后执行 `chezmoi apply`。
+改档位：`chezmoi init --prompt` 重选后执行 `chezmoi apply`。已有仓库直接跑引导脚本会更新现有配置。
 
 Linux Docker 代理生成在 `~/.config/docker-proxy/http-proxy.conf`。确认内容后，按需安装到 systemd 并重启 Docker：
 
@@ -72,7 +33,53 @@ sudo systemctl daemon-reload
 sudo systemctl restart docker
 ```
 
-## 文件树
+## 内容一览
+
+软件详细内容查看 [package.yaml](.chezmoidata\packages.yaml)， 配置具体内容查看 [配置清单](#配置清单)
+
+>可选暂时和全量区别不大， 为后续扩展留空间
+
+| 模式|Mac \ Linux |Windows|
+|---|---|---|
+| 快速 | 跳过用户信息和代理 |core|
+| 全量 | 交互填写用户信息和代理|core、ai、office|
+| 可选 | 等同全量 |可选安装|
+
+### 架构流程
+
+```mermaid
+flowchart TD
+    Entry["入口"] --> OS{"操作系统"}
+    OS -->|"Mac / Linux"| Boot["bootstrap.sh 下载并安装 chezmoi"]
+    OS -->|"Windows"| Winget["winget 安装 Git + chezmoi"]
+    Boot --> Init["chezmoi init --apply"]
+    Winget --> Init
+    Init --> Tier[".chezmoi.yaml.tmpl 选择档位"]
+    Tier -->|"快速"| Core["core"]
+    Tier -->|"全量"| All["全部分类：core + ai + office"]
+    Tier -->|"可选"| Pick["勾选分类（core 始终包含）"]
+    Core --> Sync["同步配置文件"]
+    All --> Sync
+    Pick --> Sync
+    Sync --> Install["按所选分类安装软件清单"]
+```
+
+### 配置清单
+
+带 * 的配置在完整部署时填写。
+
+| 配置 | 内容 | Mac | Linux | Windows |
+|---|---|:---:|:---:|:---:|
+| Shell 配置 | Zsh、Oh My Zsh、环境变量和别名 | 是 | 是 | - |
+| SSH 配置 | 通用连接配置，本机地址和密钥自行填写 | 是 | 是 | 是 |
+| SSH 登录公钥 | 允许登录的公钥清单，用于被控端 | - | 是 | - |
+| AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
+| 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
+| 代理配置 | Git、npm、Shell 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
+| 桌面应用配置 | Ghostty 配置 | 是 | - | - |
+| 桌面应用配置       | Snipaste 配置           | 是  | -  | 是  |
+
+### 文件树
 
 ```text
 dotfiles/
@@ -90,31 +97,12 @@ dotfiles/
 └── dot_config/docker-proxy/    Linux Docker 代理模板
 ```
 
-## 共享配置
+### 共享配置
 
 - Claude Code、Codex、Antigravity 和 DeepSeek Harness 通过软链接共享 `~/.agents/AGENTS.md` 和 `~/.agents/skills/`。Skills 由独立仓库管理，chezmoi 只创建链接。
 
-## 安装的应用
 
-软件清单保存在 `.chezmoidata/packages.yaml`。
-
-### Mac
-
-- 命令行：chezmoi、uv、fastfetch、fd、GitHub CLI、git-cliff。Git 使用系统自带版本。
-- AI：ChatGPT、Claude、Cherry Studio、DeepSeek Harness、CC Switch。
-- 开发：Visual Studio Code、Antigravity、Ghostty、OrbStack。
-- 网络与同步：FlClash、Tailscale、UURemote、Microsoft Edge、OneDrive。
-- 桌面工具：Snipaste、Raycast、MonitorControl、Pearcleaner。
-
-### Linux
-
-无软件清单。初始化时按需安装 Git 和 Zsh，并部署 Oh My Zsh、zsh-autosuggestions、zsh-syntax-highlighting。
-
-### Windows
-
-- WinGet：FlClash、Tailscale、OneDrive、Git、PowerToys、VS Code、7-Zip、Snipaste、网易云音乐、UU 远程、搜狗输入法、微信、TranslucentTB、有道翻译。
-
-## 日常维护
+## 维护
 
 - 修改配置：`chezmoi edit <目标路径>`
 - 预览改动：`chezmoi diff --exclude externals`
@@ -123,3 +111,4 @@ dotfiles/
 - 更新到已发布版本：`chezmoi update`
 - 修改安装应用：编辑 `.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。
 - 查看 Windows 软件更新：`winget upgrade`。更新单个软件：`winget upgrade --id <软件 ID> --exact`。清单安装会跳过已安装应用的升级。
+

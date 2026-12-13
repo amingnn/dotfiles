@@ -26,8 +26,8 @@
 {{- if ne $gh "" }}
 [credential "https://github.com"]
 	helper = 
-	helper = !{{ $gh }} auth git-credential
+	helper = !"{{ $gh | replace "\\" "/" }}" auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !{{ $gh }} auth git-credential
+	helper = !"{{ $gh | replace "\\" "/" }}" auth git-credential
 {{- end }}

@@ -50,6 +50,7 @@ bin/**
 {{ if ne .chezmoi.os "windows" -}}
 dotfiles
 dotfiles/**
+AppData/**
 {{ else -}}
 .alias
 .env

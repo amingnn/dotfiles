@@ -1,5 +1,5 @@
-
 {{- $isDarwin := eq .chezmoi.os "darwin" -}}
+{{- $isWindows := eq .chezmoi.os "windows" -}}
 {{- $defaultProxy := "http://127.0.0.1:7890" -}}
 {{- $defaultEditor := "nano" -}}
 {{- if $isDarwin -}}
@@ -11,9 +11,21 @@
 {{- if eq (env "DOTFILES_DEPLOYMENT_MODE") "full" -}}
 {{-   $mode = "full" -}}
 {{- else -}}
-{{-   $mode = promptStringOnce . "deploymentMode" "输入 full 启用用户信息和代理，按回车快速部署" "quick" -}}
+{{-   $mode = promptStringOnce . "deploymentMode" "部署档位：quick=快速 / full=全量 / custom=可选（回车=quick）" "quick" -}}
 {{- end -}}
-{{- $includePersonal := eq (lower $mode) "full" -}}
+{{- $mode = lower $mode -}}
+{{- $includePersonal := ne $mode "quick" -}}
+
+{{- $winGroups := list "core" -}}
+{{- if $isWindows -}}
+{{-   if eq $mode "full" -}}
+{{-     $winGroups = list "core" "ai" "office" -}}
+{{-   else if eq $mode "custom" -}}
+{{-     $sel := promptStringOnce . "winGroups" "选择分类（逗号分隔 ai,office；回车=全部）" "ai,office" -}}
+{{-     $winGroups = concat (list "core") (compact (splitList "," (lower $sel))) -}}
+{{-   end -}}
+{{- end -}}
+
 {{- $name := "" -}}
 {{- $email := "" -}}
 {{- $proxy := "" -}}
@@ -33,7 +45,7 @@
 {{- end -}}
 
 diff:
-  pager: "cat"
+  pager: {{ if eq .chezmoi.os "windows" }}""{{ else }}"cat"{{ end }}
 
 {{- if $isDarwin }}
 edit:
@@ -50,6 +62,8 @@ data:
   editor: {{ $editor | quote }}
   installHomebrew: {{ $installHomebrew }}
   installUv: {{ $installUv }}
+{{ if $isWindows }}  winGroups: {{ $winGroups | toJson }}
+{{ end }}
 {{ if and (eq .chezmoi.os "linux") (index . "dockerProxy") }}  dockerProxy: {{ .dockerProxy | toJson }}
 {{ end }}
 

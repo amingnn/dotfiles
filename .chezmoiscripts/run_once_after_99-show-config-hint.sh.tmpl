@@ -20,7 +20,7 @@ if [ -n "$zsh_path" ] && command -v chsh >/dev/null 2>&1; then
     fi
   fi
 elif [ -n "$zsh_path" ]; then
-  echo "[chezmoi] 未找到 chsh，请手动切换或直接运行：$zsh_path"
+  echo "[chezmoi] 未找到 zsh，请手动切换或直接运行：$zsh_path"
 fi
 {{- end }}
 
