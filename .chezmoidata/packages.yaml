@@ -33,7 +33,6 @@ packages:
 
   linux:
     apt:
-      - fastfetch
       - fd-find
       - gh
     dnf:
