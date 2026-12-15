@@ -35,9 +35,11 @@ packages:
     apt:
       - fastfetch
       - fd-find
+      - gh
     dnf:
       - fastfetch
       - fd-find
+      - gh
 
   windows:
     groups:
