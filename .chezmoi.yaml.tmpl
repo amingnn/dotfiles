@@ -41,6 +41,8 @@
 {{- $installUv := false -}}
 {{- if $isDarwin -}}
 {{-   $installHomebrew = true -}}
+{{- end -}}
+{{- if not $isWindows -}}
 {{-   $installUv = true -}}
 {{- end -}}
 
