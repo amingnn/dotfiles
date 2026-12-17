@@ -11,6 +11,7 @@ packages:
         - fd             # fd：查找文件
         - gh             # GitHub CLI：GitHub 命令行
         - git-cliff      # git-cliff：生成 CHANGELOG
+        - node           # Node.js：JavaScript 运行时
       casks:
         - raycast              # Raycast：启动器
         - ghostty              # Ghostty：终端
@@ -35,10 +36,12 @@ packages:
     apt:
       - fd-find
       - gh
+      - nodejs
     dnf:
       - fastfetch
       - fd-find
       - gh
+      - nodejs
 
   windows:
     groups:
@@ -53,6 +56,7 @@ packages:
         - Fastfetch-cli.Fastfetch
         - astral-sh.uv         # uv：Python 包管理器
         - GitHub.cli
+        - OpenJS.NodeJS.LTS    # Node.js：JavaScript 运行时
         - liule.Snipaste
       ai:
         - DeepSeek.DeepSeekHarness
