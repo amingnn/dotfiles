@@ -37,5 +37,10 @@ else
   printf '  配置目录和应用清单：%s\n' "$readme_url"
 fi
 printf '  本地配置仓库：%s\n' {{ .chezmoi.sourceDir | quote }}
-echo "  如需使用 API 或代理，请检查 ~/.api 和 FlClash 订阅，未配置时自行填写。"
+{{- if index . "hasAgeKey" }}
+echo "  已启用加密配置同步；如需代理，请检查 FlClash 订阅。"
+{{- else }}
+echo "  如需同步加密的 SSH 私有主机和 Mac API，请将 age 私钥放到 ~/.config/chezmoi/key.txt 后运行 chezmoi init --apply。"
+echo "  如需使用代理，请检查 FlClash 订阅。"
+{{- end }}
 echo "  重新打开终端或运行 exec zsh -l 加载配置。"

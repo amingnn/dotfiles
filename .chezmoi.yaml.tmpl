@@ -45,9 +45,20 @@
 {{- if not $isWindows -}}
 {{-   $installUv = true -}}
 {{- end -}}
+{{- $ageKeyPath := joinPath .chezmoi.homeDir ".config" "chezmoi" "key.txt" -}}
+{{- $hasAgeKey := ne (stat $ageKeyPath) nil -}}
 
 diff:
   pager: {{ if eq .chezmoi.os "windows" }}""{{ else }}"cat"{{ end }}
+{{- if $hasAgeKey }}
+
+useBuiltinAge: true
+encryption: "age"
+age:
+  identity: {{ $ageKeyPath | quote }}
+  recipient: "age1pq1p3tha8eu3ach5egrujwwysjuxhzguvzynh6ps0jdyge65kgtuvzj7u0xv38t9zepagdnegrt26ax0a6nr2hfq7r35n8w9sumnmtvce4pe59sf35ulgq0z45rk9y4ay6rvaqhk0pxspazmjshk9emk8w6dgwu4waqj7l47qdyvu3e6w9q9fjyzzck8q37457d7d3tcqusqezqs5fg5yjukqf82rep3t55rhp3r09kv7aktg6u7mjv6qe5kapezglrp2mprrx07v7p76se2ze0v7al5e0hjnylvms2uxqp9ffqx9f80yxa5ksm4qpyey46z76kwj95qkj4k7de8yr9827exqerxzmnv58w2sngvmruhm9y4ymfk8hqgcl8afjghugtp7c82w5rq55anwwz969l4ad62qnyyreqggyvgv7zwuat4l5hrrczwlaxjfs57qe3aa3w6srsr8cghnclzk6dg2t56qeyhscrvkvstrn6c4a8xa6jneecdhvyufpgk9t5tduqgmxtruf8ncgsjc2xfqvjkrjlq35uek5k0p6vhj2uskffzea5vd66w2zqf6gn5unex8m5w0kcqyxglachqpnxkyk5wfcaj5hlh20c4g6z0wmevf7p0rptxt4dxzheujapcwkt7p4mjkkgccac229tdx7t4ujxdjd6hw6htwnjxasezx36k8q5g3h2nva9yash0fgaytqvr3wp7rgy0vls0z8mh9h9a4ymt8c32vt5dq8g8dj34fwsnmxfc0pjvlutvlktfrsxw3er9cmp3wktf44recvxjzd9sa87yu6xsg5tq4r85nlujm2999nnrdrhptgyszmx0jqneqejaz4mk7cu2dj2ww9esd4jrfm65kd70jm53h4e2g7ut8s6su4ws3h6e2kqy23gt8gxrjgnvf2kwq2npfd4fv52duxtfmcr0rf6kjtu4hzrf5y4lkdksn7evugz29e445tdgtt2w43txa2vf3ezpf43wus0tpnpegnznnw0c80unssxypvzr3qe6z59vwmw5zq2ka2g2qkycn3fx5pkrkttgsdjcsn349fwe27zqq0kklzfgm27cscmt4eftkuzavhkkchdxkruljq4f9aah74n26dzq63fx6exp9xshjnmm9dm3f72qtlxxqtfmgnf2936wenmlns8y2hykz92gj5ulfde9mrjfyhyn9r8knyfhwqmnwpxn79h8jcgcsmzge4dystfl6kp6asfyg5g3t8un8xydphpsd4gwaaxdrxnkx7v3dzxdwjtn7r9aagu7qxzp9yxrsrjje5nm6u7mxgttts9npwhwx9x24u4y3sv7ytsq2kmnrq9hxjs6y9lkv9pvlthl8kvsjccz9h67zpgnaa9lvczt34u3n7kwuh7aw4wg5gfgxdhu58r03jk4jfcl38x5qjmeewzg9prnga4q2pn722dds98rw9nrxlv27knppexz7qphaq00czq9gq65wt9gps4x6qr6zc9956yp08z4cvnng885np4jyencdum3t8ydjm3wedma9z94c70uqtttvlk2vh9kfspv9a33gynn4f58pe2f9rqymnkqschyvundkz6frhfc8dv8vxt5xzmsfydzpasl2wxw3fmjhd37pue9zd4agm38v3jnamkfnzt76p3cvydmd9mtvfc05aq3t2ejtxwndmlk6cjtunk2zhvdta4e92lqax83ycuqv8utqjpg5yaxk2pn6payaev2dqvevf6ts3xzcrxfmp06z7g5cc8pajt9v75ya57vg3cqa5xnuk3dq3pzkhuwdpgr5srn44fnnp94eqwr3xu0sgyxzschhrh3s0ytfscd3zputcrezpcw5fj9w63vnqrren3gcry4cc5myxwxrdmz2yp57um903hpxne9rzpe544yf73slf0qa3uy0dgds9kt0pa"
+  armor: true
+{{- end }}
 
 {{- if $isDarwin }}
 edit:
@@ -58,6 +69,7 @@ edit:
 data:
   deploymentMode: {{ $mode | quote }}
   includePersonal: {{ $includePersonal }}
+  hasAgeKey: {{ $hasAgeKey }}
   name: {{ $name | quote }}
   email: {{ $email | quote }}
   proxy: {{ $proxy | quote }}
