@@ -75,7 +75,7 @@ flowchart TD
 | SSH 登录公钥 | 允许登录的公钥清单，用于被控端 | - | 是 | - |
 | AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
 | 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
-| 代理配置 | Git、npm、Shell 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
+| 代理配置 | Git、npm、Shell、Windows winget 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
 | 桌面应用配置 | Ghostty 配置 | 是 | - | - |
 | 桌面应用配置       | Snipaste 配置           | 是  | -  | 是  |
 

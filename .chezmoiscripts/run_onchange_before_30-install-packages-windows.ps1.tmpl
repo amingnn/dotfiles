@@ -3,8 +3,27 @@
 {{- if hasKey . "winGroups" -}}
 {{-   $selected = .winGroups -}}
 {{- end -}}
+{{- $proxy := "" -}}
+{{- if hasKey . "proxy" -}}
+{{-   $proxy = .proxy -}}
+{{- end -}}
 $ErrorActionPreference = 'Stop'
 Get-Command winget -ErrorAction Stop | Out-Null
+{{- if $proxy }}
+
+# 配置 winget 默认代理（需管理员权限；非管理员终端跳过并提示）
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+    winget settings set DefaultProxy '{{ $proxy }}' | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '[chezmoi] 已配置 winget 代理：{{ $proxy }}'
+    } else {
+        Write-Host '[chezmoi] 配置 winget 代理失败，继续安装'
+    }
+} else {
+    Write-Host '[chezmoi] 非管理员终端，跳过 winget 代理配置（可在管理员终端运行：winget settings set DefaultProxy {{ $proxy }}）'
+}
+{{- end }}
 
 # winget 退出码为 HRESULT，$LASTEXITCODE 是有符号 Int32，用 [int] 强转符号
 $SKIP   = @([int]0x8A150061, [int]0x8A15010D, [int]0x8A15010E)
