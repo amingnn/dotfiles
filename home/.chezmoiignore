@@ -1,7 +1,3 @@
-# README 与引导脚本不管理
-README.md
-bootstrap.sh
-
 # 通用：系统/编辑器垃圾
 .DS_Store
 .Trash/**
@@ -58,7 +54,10 @@ bin/**
 {{ if ne .chezmoi.os "windows" -}}
 dotfiles
 dotfiles/**
+AppData
 AppData/**
+Documents
+Documents/**
 {{ else -}}
 .alias
 .env
@@ -75,7 +74,6 @@ Library
 .chezmoiscripts/*.ps1
 {{ end -}}
 {{ if or (ne .chezmoi.os "linux") (and (not (index . "dockerProxy")) (not (index . "proxy"))) -}}
-.config
 .config/docker-proxy
 .config/docker-proxy/**
 {{ end -}}

@@ -1,0 +1,341 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-templates:
+    name: Lint & Template Matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install chezmoi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Lint static scripts and structured data
+        run: |
+          sh -n bootstrap.sh
+          shellcheck -S warning bootstrap.sh
+          bash -n home/bin/executable_reset_navicat.sh
+          shellcheck -S warning home/bin/executable_reset_navicat.sh
+          python3 -B - <<'PY'
+          import ast, json, pathlib
+          try:
+              import yaml
+          except ImportError:
+              yaml = None
+
+          for path in [pathlib.Path("home/bin/executable_get"), pathlib.Path("home/bin/executable_show_models")]:
+              ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+              print(f"[ok] python: {path}")
+
+          for path in sorted(pathlib.Path("home").rglob("*.json")):
+              json.loads(path.read_text(encoding="utf-8"))
+              print(f"[ok] json: {path}")
+
+          if yaml is not None:
+              for path in sorted(pathlib.Path("home/.chezmoidata").glob("*.yaml")):
+                  yaml.safe_load(path.read_text(encoding="utf-8"))
+                  print(f"[ok] yaml: {path}")
+          PY
+
+      - name: Validate cross-platform templates and managed matrix
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+
+          for os in linux darwin windows; do
+            for mode in quick full; do
+              inc=false
+              proxy=""
+              name=""
+              email=""
+              editor="nano"
+              if [ "$os" = "darwin" ]; then
+                editor="code"
+              fi
+              if [ "$mode" = "full" ]; then
+                inc=true
+                proxy="http://127.0.0.1:7890"
+                name="Aming"
+                email="item_aming@163.com"
+                editor="code"
+              fi
+
+              cfg="$work/cfg-${os}-${mode}.yaml"
+              state="$work/state-${os}-${mode}.boltdb"
+              dest="$work/dest-${os}-${mode}"
+              mkdir -p "$dest"
+
+              cat >"$cfg" <<EOF
+          data:
+            deploymentMode: "${mode}"
+            includePersonal: ${inc}
+            hasAgeKey: false
+            name: "${name}"
+            email: "${email}"
+            proxy: "${proxy}"
+            editor: "${editor}"
+            installHomebrew: $([ "$os" = "darwin" ] && echo true || echo false)
+            installUv: $([ "$os" != "windows" ] && echo true || echo false)
+            winGroups: ["core", "ai", "office"]
+          EOF
+
+              override="{\"chezmoi\":{\"os\":\"${os}\",\"arch\":\"amd64\"}}"
+              managed_file="$work/managed-${os}-${mode}.txt"
+
+              DOTFILES_SKIP_EXTERNALS=1 chezmoi \
+                --source "$PWD" \
+                --destination "$dest" \
+                --config "$cfg" \
+                --persistent-state "$state" \
+                --override-data "$override" \
+                managed --exclude=externals >"$managed_file"
+
+              DOTFILES_SKIP_EXTERNALS=1 chezmoi \
+                --source "$PWD" \
+                --destination "$dest" \
+                --config "$cfg" \
+                --persistent-state "$state" \
+                --override-data "$override" \
+                archive --format=tar --exclude=externals,scripts >/dev/null
+
+              echo "[ok] managed matrix: os=${os} mode=${mode} ($(wc -l <"$managed_file") entries)"
+
+              # 校验关键跨平台隔离约束
+              case "$os" in
+                linux)
+                  grep -qx '.ssh/authorized_keys' "$managed_file"
+                  ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
+                  ! grep -qx 'bin/reset_navicat.sh' "$managed_file"
+                  ;;
+                darwin)
+                  grep -qx 'bin/reset_navicat.sh' "$managed_file"
+                  grep -qx '.snipaste/config.ini' "$managed_file"
+                  ! grep -qx '.ssh/authorized_keys' "$managed_file"
+                  ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
+                  ;;
+                windows)
+                  grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
+                  grep -qx 'Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
+                  grep -qx '.chezmoiscripts/05-check-windows-symlinks.ps1' "$managed_file"
+                  ! grep -qx '.ssh/authorized_keys' "$managed_file"
+                  ! grep -qx '.zshrc' "$managed_file"
+                  ;;
+              esac
+
+              # 校验未放置 age 私钥时不触发加密文件输出
+              ! grep -Eq '^(\.api|\.api\.age|\.ssh/config\.local|\.ssh/config\.local\.age)$' "$managed_file"
+
+              # 校验 .chezmoiexternal.toml.tmpl 渲染后是合法 TOML
+              ext_rendered="$work/external-${os}-${mode}.toml"
+              chezmoi \
+                --source "$PWD" \
+                --destination "$dest" \
+                --config "$cfg" \
+                --persistent-state "$state" \
+                --override-data "$override" \
+                execute-template < home/.chezmoiexternal.toml.tmpl >"$ext_rendered"
+              python3 - "$ext_rendered" "$os" <<'PY'
+          import pathlib, sys, tomllib
+          content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          target_os = sys.argv[2]
+          data = tomllib.loads(content)
+          if target_os == "windows":
+              assert data == {}, f"Windows 端不应包含外部存档，实际：{data}"
+          else:
+              assert ".oh-my-zsh" in data, "Unix 端缺少 .oh-my-zsh 外部配置"
+          PY
+
+              # 渲染并检查所有 Unix 脚本模板
+              if [ "$os" != "windows" ]; then
+                for tmpl in home/.chezmoiscripts/*.sh.tmpl; do
+                  rendered="$work/$(basename "$tmpl" .tmpl)-${os}-${mode}"
+                  chezmoi \
+                    --source "$PWD" \
+                    --destination "$dest" \
+                    --config "$cfg" \
+                    --persistent-state "$state" \
+                    --override-data "$override" \
+                    execute-template <"$tmpl" >"$rendered"
+                  if [ -s "$rendered" ]; then
+                    sh -n "$rendered"
+                    shellcheck -S warning -e SC2050 "$rendered"
+                  fi
+                done
+              fi
+            done
+          done
+
+  linux-smoke:
+    name: Linux Smoke & Idempotency
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install chezmoi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Smoke test chezmoi init, apply and authorized_keys idempotency
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+
+          # 场景 1：全新目录初始化（quick 档）+ 应用受管文件（跳过外网与安装脚本）
+          home1="$work/home1"
+          mkdir -p "$home1"
+          HOME="$home1" XDG_CONFIG_HOME="$home1/.config" XDG_STATE_HOME="$home1/.local/state" XDG_CACHE_HOME="$home1/.cache" \
+            chezmoi init --source "$PWD" --destination "$home1" --promptDefaults
+          DOTFILES_SKIP_EXTERNALS=1 HOME="$home1" XDG_CONFIG_HOME="$home1/.config" XDG_STATE_HOME="$home1/.local/state" XDG_CACHE_HOME="$home1/.cache" \
+            chezmoi apply --source "$PWD" --destination "$home1" --exclude=externals,scripts
+          DOTFILES_SKIP_EXTERNALS=1 HOME="$home1" XDG_CONFIG_HOME="$home1/.config" XDG_STATE_HOME="$home1/.local/state" XDG_CACHE_HOME="$home1/.cache" \
+            chezmoi verify --source "$PWD" --destination "$home1" --exclude=externals,scripts
+
+          test -f "$home1/.ssh/authorized_keys"
+          test "$(stat -c '%a' "$home1/.ssh/authorized_keys")" = "600"
+          test "$(wc -l < "$home1/.ssh/authorized_keys")" -eq 2
+          test -L "$home1/.claude/CLAUDE.md"
+          test -L "$home1/.codex/AGENTS.md"
+          test -L "$home1/.dsh/AGENTS.md"
+          test -L "$home1/.gemini/config/AGENTS.md"
+
+          # 场景 2：已有第三方公钥（无末尾换行）+ 注释公钥 -> 保留原公钥并幂等追加
+          home2="$work/home2"
+          mkdir -p "$home2/.ssh"
+          printf '# ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAQMgl1Vv13gcbFPEyiBGvX4sAugdM+HIdxaOm51p+2d disabled\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtherKeyExample1234567890 other@host' > "$home2/.ssh/authorized_keys"
+          DOTFILES_DEPLOYMENT_MODE=full HOME="$home2" XDG_CONFIG_HOME="$home2/.config" XDG_STATE_HOME="$home2/.local/state" XDG_CACHE_HOME="$home2/.cache" \
+            chezmoi init --source "$PWD" --destination "$home2" --promptDefaults
+          DOTFILES_SKIP_EXTERNALS=1 HOME="$home2" XDG_CONFIG_HOME="$home2/.config" XDG_STATE_HOME="$home2/.local/state" XDG_CACHE_HOME="$home2/.cache" \
+            chezmoi apply --source "$PWD" --destination "$home2" --exclude=externals,scripts
+
+          grep -q 'other@host' "$home2/.ssh/authorized_keys"
+          grep -q 'aming@AmingdeMacBook-Air.local' "$home2/.ssh/authorized_keys"
+          grep -q 'administrator@AMING-DESKTOP' "$home2/.ssh/authorized_keys"
+          test "$(wc -l < "$home2/.ssh/authorized_keys")" -eq 4
+          test -f "$home2/.config/docker-proxy/http-proxy.conf"
+
+          # 二次 diff 必须为空（幂等性验证）
+          diff_out="$(DOTFILES_SKIP_EXTERNALS=1 HOME="$home2" XDG_CONFIG_HOME="$home2/.config" XDG_STATE_HOME="$home2/.local/state" XDG_CACHE_HOME="$home2/.cache" \
+            chezmoi diff --source "$PWD" --destination "$home2" --exclude=externals,scripts)"
+          test -z "$diff_out"
+
+          # 验证 bootstrap.sh 帮助与 .chezmoiroot 仓库路径识别
+          sh bootstrap.sh --help >/dev/null
+          wt="$(chezmoi --source "$PWD" execute-template '{{ .chezmoi.workingTree }}')"
+          test "$wt" = "$PWD"
+
+  windows-validate:
+    name: Windows Profile & Scripts Validation
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install chezmoi
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
+          $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/twpayne/chezmoi/releases/latest' -Headers $headers
+          $asset = $rel.assets | Where-Object { $_.name -like '*_windows_amd64.zip' } | Select-Object -First 1
+          if (-not $asset) { throw '未找到 Windows amd64 的 chezmoi 发布包' }
+          $zip = Join-Path $env:RUNNER_TEMP 'chezmoi.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'chezmoi'
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
+
+      - name: Apply Windows dotfiles and validate PowerShell AST & runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'win-home'
+          $cfg  = Join-Path $env:RUNNER_TEMP 'chezmoi.yaml'
+          $db   = Join-Path $env:RUNNER_TEMP 'state.boltdb'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+
+          $env:DOTFILES_DEPLOYMENT_MODE = 'full'
+          chezmoi init --source $PWD --destination $dest --config $cfg --persistent-state $db --promptDefaults
+          chezmoi apply --source $PWD --destination $dest --config $cfg --persistent-state $db --exclude=externals,scripts
+
+          # 校验 Profile 与关键配置已部署
+          $ps7Profile = Join-Path $dest 'Documents\PowerShell\Microsoft.PowerShell_profile.ps1'
+          $ps5Profile = Join-Path $dest 'Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1'
+          foreach ($p in @($ps7Profile, $ps5Profile)) {
+              if (-not (Test-Path $p)) { throw "缺少 Profile：$p" }
+              $bytes = [System.IO.File]::ReadAllBytes($p)
+              if ($bytes.Length -lt 6 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+                  throw "Profile 缺少 UTF-8 BOM：$p"
+              }
+              if ($bytes[3] -eq 0xEF -and $bytes[4] -eq 0xBB -and $bytes[5] -eq 0xBF) {
+                  throw "Profile 存在重复 UTF-8 BOM：$p"
+              }
+          }
+
+          # 校验 AI 软链接在 Windows 上成功创建
+          foreach ($link in @(
+              '.claude\CLAUDE.md',
+              '.codex\AGENTS.md',
+              '.dsh\AGENTS.md',
+              '.gemini\config\AGENTS.md'
+          )) {
+              $item = Get-Item -Path (Join-Path $dest $link) -Force
+              if (-not $item.LinkType) { throw "未创建为符号链接：$link" }
+          }
+
+          # 渲染并做 PowerShell AST 语法检查（覆盖 Profile + 所有 Windows .ps1.tmpl）
+          $psFiles = @($ps7Profile, $ps5Profile)
+          foreach ($tmpl in (Get-ChildItem -Path 'home\.chezmoiscripts\*.ps1.tmpl')) {
+              $outPath = Join-Path $env:RUNNER_TEMP ($tmpl.BaseName)
+              chezmoi --source $PWD --destination $dest --config $cfg --persistent-state $db --output $outPath execute-template --file $tmpl.FullName
+              $psFiles += $outPath
+          }
+
+          foreach ($file in $psFiles) {
+              $tokens = $null
+              $errors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+              if ($errors.Count -gt 0) {
+                  $msg = ($errors | ForEach-Object { $_.Message }) -join '; '
+                  throw "PowerShell 语法错误 ($file): $msg"
+              }
+              Write-Host "[ok] pwsh AST: $file"
+          }
+
+          # 实测软链接检测脚本（windows-latest runner 具备权限应返回 0）
+          $symlinkScript = Join-Path $env:RUNNER_TEMP 'run_once_before_05-check-windows-symlinks.ps1'
+          pwsh -NoProfile -File $symlinkScript
+          if ($LASTEXITCODE -ne 0) { throw "软链接检测脚本返回非零退出码：$LASTEXITCODE" }
+
+          # 实测加载 Profile 并校验代理开关与别名函数
+          pwsh -NoProfile -Command @"
+          . '$ps7Profile'
+          pstatus
+          pon 'http://127.0.0.1:7890'
+          if (`$env:HTTP_PROXY -ne 'http://127.0.0.1:7890') { throw 'pon 未设置 HTTP_PROXY' }
+          poff
+          if (`$env:HTTP_PROXY) { throw 'poff 未清除 HTTP_PROXY' }
+          if (-not (Get-Command cdiff -ErrorAction SilentlyContinue)) { throw '缺少 cdiff 函数' }
+          if (-not (Get-Command gstatus -ErrorAction SilentlyContinue)) { throw '缺少 gstatus 函数' }
+          if (-not (Get-Command cdp -ErrorAction SilentlyContinue)) { throw '缺少 cdp 函数' }
+          "@

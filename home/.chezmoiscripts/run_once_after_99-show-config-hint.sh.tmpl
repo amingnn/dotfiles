@@ -27,7 +27,7 @@ fi
 echo ""
 echo "[chezmoi] 安装与配置完成。"
 {{- if eq .chezmoi.os "darwin" }}
-readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.sourceDir | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
+readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.workingTree | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
 {{- else }}
 readme_url='https://github.com/amingnn/dotfiles#readme'
 {{- end }}
@@ -36,7 +36,7 @@ if [ -t 1 ]; then
 else
   printf '  配置目录和应用清单：%s\n' "$readme_url"
 fi
-printf '  本地配置仓库：%s\n' {{ .chezmoi.sourceDir | quote }}
+printf '  本地配置仓库：%s\n' {{ .chezmoi.workingTree | quote }}
 {{- if index . "hasAgeKey" }}
 echo "  已启用加密配置同步；如需代理，请检查 FlClash 订阅。"
 {{- else }}

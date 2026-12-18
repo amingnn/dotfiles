@@ -17,7 +17,7 @@ fi
 echo "[chezmoi] 正在安装 Homebrew..."
 brew_install_url="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
 brew_install_script=""
-for mirror in "https://gh-proxy.org/" "https://ghfast.top/" "https://hk.gh-proxy.org/" ""; do
+for mirror in {{ range .githubMirrors }}{{ . | quote }} {{ end }}""; do
   candidate="$(curl -fsSL --connect-timeout 8 --max-time 30 "${mirror}${brew_install_url}" 2>/dev/null || true)"
   case "$candidate" in
     '#!'*)

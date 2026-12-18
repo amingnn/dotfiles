@@ -1,0 +1,31 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $existing := .chezmoi.stdin -}}
+{{- $keys := list
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL4MxGz5nTX7NpCiXCcs2ob6rIjJxsTIMmjdZJJNvyYy aming@AmingdeMacBook-Air.local"
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAQMgl1Vv13gcbFPEyiBGvX4sAugdM+HIdxaOm51p+2d administrator@AMING-DESKTOP"
+-}}
+{{- $activeLines := list -}}
+{{- range splitList "\n" $existing -}}
+{{-   $trimmed := trim . -}}
+{{-   if and (ne $trimmed "") (not (hasPrefix "#" $trimmed)) -}}
+{{-     $activeLines = append $activeLines $trimmed -}}
+{{-   end -}}
+{{- end -}}
+{{- $activeText := join "\n" $activeLines -}}
+{{- $toAdd := list -}}
+{{- range $keys -}}
+{{-   $keyBody := index (splitList " " .) 1 -}}
+{{-   if not (contains $keyBody $activeText) -}}
+{{-     $toAdd = append $toAdd . -}}
+{{-   end -}}
+{{- end -}}
+{{- $out := $existing -}}
+{{- if gt (len $toAdd) 0 -}}
+{{-   if and (ne $out "") (not (hasSuffix "\n" $out)) -}}
+{{-     $out = printf "%s\n" $out -}}
+{{-   end -}}
+{{-   range $toAdd -}}
+{{-     $out = printf "%s%s\n" $out . -}}
+{{-   end -}}
+{{- end -}}
+{{- $out -}}

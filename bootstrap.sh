@@ -289,6 +289,23 @@ probe_git_repo() {
   return 1
 }
 
+resolve_repo_dir() {
+  wt="$("$CHEZMOI_BIN" execute-template '{{ .chezmoi.workingTree }}' 2>/dev/null || true)"
+  if [ -n "$wt" ]; then
+    printf '%s' "$wt"
+    return 0
+  fi
+
+  src="$("$CHEZMOI_BIN" source-path 2>/dev/null || printf '%s' "${XDG_DATA_HOME:-$HOME/.local/share}/chezmoi")"
+  if [ -d "$src/.git" ]; then
+    printf '%s' "$src"
+  elif [ -d "$(dirname "$src")/.git" ]; then
+    dirname "$src"
+  else
+    printf '%s' "$src"
+  fi
+}
+
 run_chezmoi_init() {
   target_url="$1"
   set -- init
@@ -414,7 +431,7 @@ main() {
 
   # 2. 一次性部署模式
   if [ "$USE_ONE_SHOT" = "1" ]; then
-    source_dir="$("$CHEZMOI_BIN" source-path 2>/dev/null || printf '%s' "${XDG_DATA_HOME:-$HOME/.local/share}/chezmoi")"
+    repo_dir="$(resolve_repo_dir)"
     for mirror in $MIRROR_LIST; do
       candidate_url="$(mirror_url "$mirror" "$REPO_HTTPS")"
       if ! probe_git_repo "$candidate_url"; then
@@ -425,10 +442,10 @@ main() {
       if run_chezmoi_init "$candidate_url"; then
         return 0
       fi
-      if [ -d "$source_dir/.git" ]; then
+      if [ -d "$repo_dir/.git" ]; then
         exit 1
       fi
-      rm -rf -- "$source_dir"
+      rm -rf -- "$repo_dir"
       log_warn "通过 $(mirror_label "$mirror") 执行一次性部署失败，尝试下一个源..."
     done
     log_err "所有镜像源与官方 GitHub 均无法访问 $REPO_HTTPS。"
@@ -436,12 +453,12 @@ main() {
   fi
 
   # 3. 常规模式：区分首次初始化与已有仓库更新
-  source_dir="$("$CHEZMOI_BIN" source-path 2>/dev/null || printf '%s' "${XDG_DATA_HOME:-$HOME/.local/share}/chezmoi")"
+  repo_dir="$(resolve_repo_dir)"
 
-  if [ -d "$source_dir/.git" ]; then
-    log_info "检测到已初始化的 dotfiles 仓库：$source_dir"
+  if [ -d "$repo_dir/.git" ]; then
+    log_info "检测到已初始化的 dotfiles 仓库：$repo_dir"
     if command -v git >/dev/null 2>&1; then
-      current_origin="$(git -C "$source_dir" remote get-url origin 2>/dev/null || true)"
+      current_origin="$(git -C "$repo_dir" remote get-url origin 2>/dev/null || true)"
       case "$current_origin" in
         https://*github.com/"${REPO_PATH}" | https://*github.com/"${REPO_PATH}".git)
           if ! probe_git_repo "$current_origin"; then
@@ -449,8 +466,8 @@ main() {
             for mirror in $MIRROR_LIST; do
               candidate_url="$(mirror_url "$mirror" "$REPO_HTTPS")"
               if probe_git_repo "$candidate_url"; then
-                git -C "$source_dir" remote set-url origin "$candidate_url"
-                git -C "$source_dir" remote set-url --push origin "$REPO_HTTPS"
+                git -C "$repo_dir" remote set-url origin "$candidate_url"
+                git -C "$repo_dir" remote set-url --push origin "$REPO_HTTPS"
                 log_info "已切换拉取源为：$(mirror_label "$mirror")（推送仍直连官方 GitHub）"
                 break
               fi
@@ -482,10 +499,10 @@ main() {
     fi
 
     # 若仓库已克隆下来，说明失败发生在配置/提示阶段而非网络，直接退出避免重复提示
-    if [ -d "$source_dir/.git" ]; then
+    if [ -d "$repo_dir/.git" ]; then
       exit 1
     fi
-    rm -rf -- "$source_dir"
+    rm -rf -- "$repo_dir"
     log_warn "通过 $(mirror_label "$mirror") 克隆 dotfiles 失败，尝试下一个源..."
   done
 
@@ -494,12 +511,12 @@ main() {
     exit 1
   fi
 
-  # 应用配置（包含 run_once_before_ 安装 git/zsh 与 .chezmoiexternal.toml 多源自动回退拉取 OMZ）
+  # 应用配置（包含 run_once_before_ 安装 git/zsh 与 .chezmoiexternal.toml.tmpl 多源自动回退拉取 OMZ）
   run_chezmoi_apply
 
   # 保证后续 git push 始终直连官方 GitHub，避免凭据经过第三方镜像
-  if [ "$used_mirror" != "DIRECT" ] && command -v git >/dev/null 2>&1 && [ -d "$source_dir/.git" ]; then
-    git -C "$source_dir" remote set-url --push origin "$REPO_HTTPS"
+  if [ "$used_mirror" != "DIRECT" ] && command -v git >/dev/null 2>&1 && [ -d "$repo_dir/.git" ]; then
+    git -C "$repo_dir" remote set-url --push origin "$REPO_HTTPS"
   fi
 }
 

@@ -68,7 +68,7 @@ install_from_github_release() {
   trap 'rm -rf -- "$tmp_dir"' EXIT INT TERM HUP
   archive="$tmp_dir/uv.tar.gz"
   release_url="https://github.com/astral-sh/uv/releases/latest/download/uv-${target}.tar.gz"
-  mirrors="https://gh-proxy.org/ https://ghfast.top/ https://hk.gh-proxy.org/ DIRECT"
+  mirrors="{{ range .githubMirrors }}{{ . }} {{ end }}DIRECT"
   if [ -n "${GH_PROXY:-}" ]; then
     mirrors="${GH_PROXY%/}/ $mirrors"
   fi

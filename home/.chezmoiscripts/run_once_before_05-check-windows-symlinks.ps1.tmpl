@@ -1,0 +1,42 @@
+{{ printf "\uFEFF" }}{{ if eq .chezmoi.os "windows" -}}
+$ErrorActionPreference = 'Stop'
+
+# 检测当前 Windows 终端是否具备创建符号链接的权限（AI 规则与技能软链接依赖此能力）
+$canCreateSymlink = $false
+$probeDir = Join-Path $env:TEMP ('chezmoi-symlink-check-' + [guid]::NewGuid().ToString('N'))
+
+try {
+    New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
+    $targetFile = Join-Path $probeDir 'target.txt'
+    $linkFile = Join-Path $probeDir 'link.txt'
+    Set-Content -Path $targetFile -Value 'ok' -Encoding ASCII
+    New-Item -ItemType SymbolicLink -Path $linkFile -Target $targetFile -ErrorAction Stop | Out-Null
+    $canCreateSymlink = $true
+} catch {
+    $canCreateSymlink = $false
+} finally {
+    if (Test-Path -Path $probeDir) {
+        Remove-Item -Path $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($canCreateSymlink) {
+    exit 0
+}
+
+$devModeKey = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name 'AllowDevelopmentWithoutDevLicense' -ErrorAction SilentlyContinue
+$devModeEnabled = ($null -ne $devModeKey) -and ($devModeKey.AllowDevelopmentWithoutDevLicense -eq 1)
+
+Write-Host ''
+Write-Host '[chezmoi] 错误：当前终端缺少创建符号链接的权限，无法部署 Claude / Codex / Antigravity / DeepSeek 的共享软链接。' -ForegroundColor Red
+Write-Host ''
+if (-not $devModeEnabled) {
+    Write-Host '  推荐做法：开启 Windows「开发者模式」（仅需一次，之后普通终端即可运行 chezmoi apply）'
+    Write-Host '    1. 打开：设置 -> 系统 -> 开发者选项 -> 开启「开发者模式」'
+    Write-Host '       快捷命令：start ms-settings:developers'
+    Write-Host '    2. 重新打开终端并执行：chezmoi apply'
+    Write-Host ''
+}
+Write-Host '  临时替代：以管理员身份打开 PowerShell，再执行 chezmoi apply。'
+exit 1
+{{ end -}}

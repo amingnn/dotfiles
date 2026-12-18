@@ -13,9 +13,12 @@ Mac / Linux：
 sh -c "$(curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/amingnn/dotfiles/main/bootstrap.sh)"
 ```
 
-Windows（PowerShell，先装 Git 和 chezmoi，再进档位选择）：
+Windows（PowerShell，先开启「开发者模式」以支持 AI 共享软链接，再装 Git 和 chezmoi）：
 
 ```powershell
+# 可选：打开开发者选项页开启「开发者模式」（或使用管理员 PowerShell）
+start ms-settings:developers
+
 winget install --id Git.Git --exact
 winget install --id twpayne.chezmoi --exact
 
@@ -48,7 +51,7 @@ sudo systemctl restart docker
 
 ## 内容一览
 
-软件详细内容查看 [package.yaml](.chezmoidata\packages.yaml)， 配置具体内容查看 [配置清单](#配置清单)
+软件详细内容查看 [packages.yaml](home/.chezmoidata/packages.yaml)，配置具体内容查看 [配置清单](#配置清单)
 
 >可选暂时和全量区别不大， 为后续扩展留空间
 
@@ -83,9 +86,9 @@ flowchart TD
 
 | 配置 | 内容 | Mac | Linux | Windows |
 |---|---|:---:|:---:|:---:|
-| Shell 配置 | Zsh、Oh My Zsh、环境变量和别名 | 是 | 是 | - |
+| Shell 配置 | Zsh / Oh My Zsh（Mac、Linux）；PowerShell Profile（Windows） | 是 | 是 | 是 |
 | SSH 配置 | 公开通用配置；私有主机清单（`config.local`）经 age 加密同步 | 是 | 是 | 是 |
-| SSH 登录公钥 | 允许登录的公钥清单（Mac / Windows ed25519 公钥），用于被控端 | - | 是 | - |
+| SSH 登录公钥 | 幂等追加允许登录的公钥（保留目标机原有公钥），用于被控端 | - | 是 | - |
 | API 配置 | 私密 API 环境变量（`~/.api`），经 age 加密同步 | 加密 | - | - |
 | AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
 | 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
@@ -97,19 +100,25 @@ flowchart TD
 
 ```text
 dotfiles/
-├── .chezmoi.yaml.tmpl          本机参数
-├── .chezmoidata/packages.yaml  软件清单
-├── .chezmoiscripts/            初始化和安装脚本
-├── dot_zshrc.tmpl              Zsh 入口（Mac、Linux）
-├── dot_env.tmpl                环境变量（Mac、Linux）
-├── dot_alias                   命令别名（Mac、Linux）
-├── encrypted_private_dot_api.age  加密 API 环境变量（仅 Mac）
-├── private_dot_ssh/            SSH 公开配置、公钥清单与加密私有主机
-├── dot_agents/
-│   ├── AGENTS.md               AI 通用规则
-│   └── 人物性格/               角色正文和头像
-├── bin/                        Mac 工具脚本
-└── dot_config/docker-proxy/    Linux Docker 代理模板
+├── .chezmoiroot                      指定源目录为 home
+├── bootstrap.sh                      Mac / Linux 引导脚本
+├── .github/workflows/ci.yml          跨平台模板与脚本 CI 检查
+└── home/
+    ├── .chezmoi.yaml.tmpl            本机参数
+    ├── .chezmoidata/                 软件清单与镜像源清单
+    ├── .chezmoitemplates/            复用模板（Snipaste、PowerShell Profile）
+    ├── .chezmoiscripts/              初始化、权限检测和安装脚本
+    ├── dot_zshrc.tmpl                Zsh 入口（Mac、Linux）
+    ├── dot_env.tmpl                  环境变量（Mac、Linux）
+    ├── dot_alias                     命令别名（Mac、Linux）
+    ├── Documents/                    PowerShell Profile（Windows）
+    ├── encrypted_private_dot_api.age 加密 API 环境变量（仅 Mac）
+    ├── private_dot_ssh/              SSH 公开配置、幂等公钥模板与加密私有主机
+    ├── dot_agents/
+    │   ├── AGENTS.md                 AI 通用规则
+    │   └── 人物性格/                 角色正文和头像
+    ├── bin/                          Mac 工具脚本
+    └── dot_config/docker-proxy/      Linux Docker 代理模板
 ```
 
 ### 共享配置
@@ -124,6 +133,6 @@ dotfiles/
 - 应用改动：`chezmoi apply`
 - 进入仓库：`chezmoi cd`
 - 更新到已发布版本：`chezmoi update`
-- 修改安装应用：编辑 `.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。
+- 修改安装应用：编辑 `home/.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。
 - 查看 Windows 软件更新：`winget upgrade`。更新单个软件：`winget upgrade --id <软件 ID> --exact`。清单安装会跳过已安装应用的升级。
 

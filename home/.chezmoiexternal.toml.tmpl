@@ -1,0 +1,24 @@
+{{ if and (ne .chezmoi.os "windows") (ne (env "DOTFILES_SKIP_EXTERNALS") "1") -}}
+# 从外部来源引入文件/目录（参考官方文档 include-files-from-elsewhere）
+# 使用 urls 按顺序尝试：优先走镜像源，失败自动回退官方 GitHub
+{{- $mirrors := .githubMirrors -}}
+{{- range $path, $repo := dict
+  ".oh-my-zsh" "ohmyzsh/ohmyzsh"
+  ".oh-my-zsh/custom/plugins/zsh-autosuggestions" "zsh-users/zsh-autosuggestions"
+  ".oh-my-zsh/custom/plugins/zsh-syntax-highlighting" "zsh-users/zsh-syntax-highlighting"
+}}
+{{- $tarball := printf "https://github.com/%s/archive/refs/heads/master.tar.gz" $repo }}
+
+[{{ $path | quote }}]
+type = "archive"
+urls = [
+{{- range $mirrors }}
+  {{ printf "%s%s" . $tarball | quote }},
+{{- end }}
+  {{ $tarball | quote }},
+]
+exact = true
+stripComponents = 1
+refreshPeriod = "168h"
+{{- end }}
+{{ end -}}
