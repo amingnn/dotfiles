@@ -19,14 +19,22 @@ bootstrap.sh
 .npm/**
 .bun/**
 
-# ssh：永远不要纳入私钥和本机私有主机清单
+# ssh：永远不要纳入私钥
 .ssh/id_*
 .ssh/*.pem
 .ssh/*.key
-.ssh/config.local
 
-# API 文件：只创建，不管理
+{{ if not (index . "hasAgeKey") -}}
+# 未放置本机 age 私钥时跳过加密的 SSH 私有主机清单（未配置 encryption 时目标名保留 .age 后缀）
+.ssh/config.local
+.ssh/config.local.age
+{{ end -}}
+
+{{ if or (ne .chezmoi.os "darwin") (not (index . "hasAgeKey")) -}}
+# 加密 API 文件目前仅在已放置 age 私钥的 Mac 上同步
 .api
+.api.age
+{{ end -}}
 
 # GitHub CLI：避免把登录态/密钥纳入（如需同步请只添加 config.yml）
 .config/gh/hosts.yml

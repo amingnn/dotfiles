@@ -1,3 +1,4 @@
+{{- if not (and (eq .chezmoi.os "darwin") (index . "hasAgeKey")) -}}
 #!/bin/sh
 set -eu
 
@@ -14,8 +15,9 @@ fi
 umask 077
 cat >"$api_file" <<'EOF'
 #!/bin/sh
-# 仅创建一次：chezmoi 不管理此文件内容
+# 仅创建一次：未启用加密同步时作为占位模板
 # 在此写入你的私密 API Key，例如：
 # export DEEPSEEK_API="sk-xxxx"
 EOF
 chmod 600 "$api_file" 2>/dev/null || true
+{{- end -}}

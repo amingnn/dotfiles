@@ -5,7 +5,7 @@
 Include ~/.orbstack/ssh/config
 
 {{ end -}}
-# 本机私有主机配置（不纳入 Git 管理，避免在公开仓库暴露真实 IP）
+# 私有主机配置（通过 age 加密管理，仅在放置本机私钥后同步）
 Include ~/.ssh/config.local
 
 # 兜底规则，确保所有终端都使用 256 色模式防止 Ghostty SSH 时出现错误

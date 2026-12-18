@@ -34,5 +34,10 @@ if (Test-Path $reportPath) {
 }
 
 Write-Host ''
+{{- if index . "hasAgeKey" }}
+Write-Host '已启用加密配置同步；API 密钥 / 代理在对应应用与 FlClash 订阅里自行填写。'
+{{- else }}
+Write-Host '如需同步加密的 SSH 私有主机，请将 age 私钥放到 ~\.config\chezmoi\key.txt 后运行 chezmoi init --apply。'
 Write-Host 'API 密钥 / 代理：在对应应用与 FlClash 订阅里自行填写。'
+{{- end }}
 {{ end -}}

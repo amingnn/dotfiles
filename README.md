@@ -4,7 +4,7 @@
 
 ## 快速开始
 
-部署时选择一个档位（快速 / 全量 / 可选），可选档再按分类勾选，core 始终包含。档位与分类见下方[内容一览](#内容一览)。
+部署时选择一个档位（快速 / 全量 / 可选），可选档再按分类勾选，core 始终包含。档位与分类见下方[内容一览](#内容一览)。代理订阅和账号登录需自行完成；加密配置（`~/.ssh/config.local` 和 Mac `~/.api`）在放置本机 `age` 私钥后自动同步。
 
 Mac / Linux：
 
@@ -24,6 +24,19 @@ chezmoi init --apply amingnn
 ```
 
 改档位：`chezmoi init --prompt` 重选后执行 `chezmoi apply`。已有仓库直接跑引导脚本会更新现有配置。
+
+### 启用加密配置
+
+仓库使用 chezmoi 内置的 `age` 加密管理 `~/.ssh/config.local`（三端）和 `~/.api`（仅 Mac），私钥不入库。未放置私钥的机器会自动跳过这些文件，不影响正常部署。
+
+在新机器上启用加密同步：
+
+1. 将备份的 `age` 私钥放到 `~/.config/chezmoi/key.txt`（Windows 对应 `%USERPROFILE%\.config\chezmoi\key.txt`），Mac / Linux 设置权限为 `600`。
+2. 重新生成本地配置并应用：
+
+```sh
+chezmoi init --apply
+```
 
 Linux Docker 代理生成在 `~/.config/docker-proxy/http-proxy.conf`。确认内容后，按需安装到 systemd 并重启 Docker：
 
@@ -66,13 +79,14 @@ flowchart TD
 
 ### 配置清单
 
-带 * 的配置在完整部署时填写。
+带 * 的配置在完整部署时填写，带 加密 的配置在放置本机 age 私钥后同步。
 
 | 配置 | 内容 | Mac | Linux | Windows |
 |---|---|:---:|:---:|:---:|
 | Shell 配置 | Zsh、Oh My Zsh、环境变量和别名 | 是 | 是 | - |
-| SSH 配置 | 通用连接配置，本机地址和密钥自行填写 | 是 | 是 | 是 |
-| SSH 登录公钥 | 允许登录的公钥清单，用于被控端 | - | 是 | - |
+| SSH 配置 | 公开通用配置；私有主机清单（`config.local`）经 age 加密同步 | 是 | 是 | 是 |
+| SSH 登录公钥 | 允许登录的公钥清单（Mac / Windows ed25519 公钥），用于被控端 | - | 是 | - |
+| API 配置 | 私密 API 环境变量（`~/.api`），经 age 加密同步 | 加密 | - | - |
 | AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
 | 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
 | 代理配置 | Git、npm、Shell、Windows winget 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
@@ -89,7 +103,8 @@ dotfiles/
 ├── dot_zshrc.tmpl              Zsh 入口（Mac、Linux）
 ├── dot_env.tmpl                环境变量（Mac、Linux）
 ├── dot_alias                   命令别名（Mac、Linux）
-├── private_dot_ssh/            SSH 配置
+├── encrypted_private_dot_api.age  加密 API 环境变量（仅 Mac）
+├── private_dot_ssh/            SSH 公开配置、公钥清单与加密私有主机
 ├── dot_agents/
 │   ├── AGENTS.md               AI 通用规则
 │   └── 人物性格/               角色正文和头像
@@ -104,7 +119,7 @@ dotfiles/
 
 ## 维护
 
-- 修改配置：`chezmoi edit <目标路径>`
+- 修改配置：`chezmoi edit <目标路径>`（加密文件如 `~/.ssh/config.local`、`~/.api` 同样直接用 `chezmoi edit` 修改，自动加解密；切勿对已加密文件执行不带 `--encrypt` 的 `chezmoi add`）
 - 预览改动：`chezmoi diff --exclude externals`
 - 应用改动：`chezmoi apply`
 - 进入仓库：`chezmoi cd`
