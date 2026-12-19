@@ -1,5 +1,13 @@
-{{ if and (ne .chezmoi.os "windows") (ne (env "DOTFILES_SKIP_EXTERNALS") "1") -}}
+{{ if ne (env "DOTFILES_SKIP_EXTERNALS") "1" -}}
 # 从外部来源引入文件/目录（参考官方文档 include-files-from-elsewhere）
+
+[".agents/skills"]
+type = "git-repo"
+url = "https://github.com/amingnn/agents-skills.git"
+refreshPeriod = "168h"
+[".agents/skills".pull]
+args = ["--ff-only"]
+{{ if ne .chezmoi.os "windows" -}}
 # 使用 urls 按顺序尝试：优先走镜像源，失败自动回退官方 GitHub
 {{- $mirrors := .githubMirrors -}}
 {{- range $path, $repo := dict
@@ -21,4 +29,5 @@ exact = true
 stripComponents = 1
 refreshPeriod = "168h"
 {{- end }}
+{{ end -}}
 {{ end -}}

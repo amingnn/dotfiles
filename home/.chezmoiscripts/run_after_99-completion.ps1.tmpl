@@ -17,21 +17,6 @@ Write-Host '[chezmoi] 部署完成。'
 Write-Host '  运行环境：Windows（{{ $mode }} 档，分类：{{ join "、" $groups }}）'
 Write-Host '  加密同步：{{ $ageText }}'
 Write-Host '  配置仓库：{{ .chezmoi.workingTree }}'
-$skillsReportPath = Join-Path $env:TEMP 'chezmoi-skills-report.tsv'
-if (Test-Path $skillsReportPath) {
-    try {
-        $skillsLine = [System.IO.File]::ReadAllText($skillsReportPath, [System.Text.Encoding]::UTF8).Trim()
-        if (-not [string]::IsNullOrWhiteSpace($skillsLine)) {
-            $skillsParts = $skillsLine -split "`t", 2
-            if ($skillsParts.Count -ge 2 -and -not [string]::IsNullOrWhiteSpace($skillsParts[1])) {
-                Write-Host ('  技能仓库：{0}（~\.agents\skills）' -f $skillsParts[1])
-            }
-        }
-    } catch {
-        # 报告读取失败不影响完成输出
-    }
-    Remove-Item $skillsReportPath -ErrorAction SilentlyContinue
-}
 Write-Host '  说明文档：https://github.com/amingnn/dotfiles#readme'
 
 $changesPath = Join-Path $env:TEMP 'chezmoi-changes-report.tsv'

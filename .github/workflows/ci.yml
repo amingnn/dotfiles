@@ -119,16 +119,12 @@ jobs:
               case "$os" in
                 linux)
                   grep -qx '.ssh/authorized_keys' "$managed_file"
-                  grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
-                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
                   ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   ! grep -qx 'bin/reset_navicat.sh' "$managed_file"
                   ;;
                 darwin)
                   grep -qx 'bin/reset_navicat.sh' "$managed_file"
                   grep -qx '.snipaste/config.ini' "$managed_file"
-                  grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
-                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
                   ! grep -qx '.ssh/authorized_keys' "$managed_file"
                   ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   ;;
@@ -136,8 +132,6 @@ jobs:
                   grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   grep -qx 'Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   grep -qx '.chezmoiscripts/05-check-windows-symlinks.ps1' "$managed_file"
-                  grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
-                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
                   ! grep -qx '.ssh/authorized_keys' "$managed_file"
                   ! grep -qx '.zshrc' "$managed_file"
                   ;;
@@ -160,8 +154,13 @@ jobs:
           content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
           target_os = sys.argv[2]
           data = tomllib.loads(content)
+          assert ".agents/skills" in data, f"缺少 .agents/skills 外部仓库配置，实际：{data}"
+          skills = data[".agents/skills"]
+          assert skills.get("type") == "git-repo", f".agents/skills 类型错误：{skills}"
+          assert skills.get("url") == "https://github.com/amingnn/agents-skills.git", f".agents/skills 地址错误：{skills}"
+          assert skills.get("pull", {}).get("args") == ["--ff-only"], f".agents/skills pull 参数错误：{skills}"
           if target_os == "windows":
-              assert data == {}, f"Windows 端不应包含外部存档，实际：{data}"
+              assert ".oh-my-zsh" not in data, f"Windows 端不应包含 .oh-my-zsh，实际：{data}"
           else:
               assert ".oh-my-zsh" in data, "Unix 端缺少 .oh-my-zsh 外部配置"
           PY

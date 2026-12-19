@@ -105,7 +105,7 @@ dotfiles/
 ├── .github/workflows/ci.yml          跨平台模板与脚本 CI 检查
 └── home/
     ├── .chezmoi.yaml.tmpl            本机参数
-    ├── .chezmoidata/                 软件清单、镜像源与外部仓库清单
+    ├── .chezmoidata/                 软件清单与镜像源清单
     ├── .chezmoitemplates/            复用模板（Snipaste、PowerShell Profile）
     ├── .chezmoiscripts/              初始化、权限检测和安装脚本
     ├── dot_zshrc.tmpl                Zsh 入口（Mac、Linux）
@@ -124,7 +124,7 @@ dotfiles/
 ### 共享配置
 
 - Claude Code、Codex、Antigravity 和 DeepSeek Harness 通过软链接共享 `~/.agents/AGENTS.md` 和 `~/.agents/skills/`。
-- `~/.agents/skills/` 由独立仓库 [amingnn/agents-skills](https://github.com/amingnn/agents-skills) 管理，chezmoi 在部署前自动克隆（优先官方 GitHub，失败自动回退镜像源并将推送远端指回官方 GitHub）；已存在且工作区干净时自动快进拉取，有未提交改动或非独立仓库时保留原状不覆盖。如需跳过同步，可设置 `DOTFILES_SKIP_SKILLS=1` 或 `DOTFILES_SKIP_EXTERNALS=1`。
+- `~/.agents/skills/` 通过 `.chezmoiexternal`（`git-repo`）接入独立仓库 [amingnn/agents-skills](https://github.com/amingnn/agents-skills)，每 `168h` 自动以 `--ff-only` 刷新。如需立即同步可执行 `chezmoi apply --refresh-externals`，如需跳过外部源可设置 `DOTFILES_SKIP_EXTERNALS=1` 或传 `--exclude=externals`。
 
 
 ## 维护
