@@ -29,37 +29,6 @@ if ($isAdmin) {
 $SKIP   = @([int]0x8A150061, [int]0x8A15010D, [int]0x8A15010E)
 $REBOOT = @([int]0x8A150109, [int]0x8A15010A, [int]0x8A15010B)
 
-# 查安装目录用的显示名关键字（新增包建议补充，否则回退显示名或 ID 末段）
-$display = @{
-  'Microsoft.VisualStudioCode' = 'Visual Studio Code'
-  'DeepSeek.DeepSeekHarness'   = 'DeepSeek Harness'
-  'farion1231.CC-Switch'       = 'CC Switch'
-  'GitHub.cli'                 = 'GitHub CLI'
-  'Tencent.WeChat.Universal'   = 'Weixin'
-}
-
-function Get-InstallLocation([string]$Id, [string]$Name) {
-    $kw = $display[$Id]
-    if ([string]::IsNullOrEmpty($kw)) { $kw = $Name }
-    if ([string]::IsNullOrEmpty($kw)) { $kw = ($Id -split '\.')[-1] }
-    $paths = @(
-        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
-        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
-        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    )
-    foreach ($p in $paths) {
-        $e = Get-ItemProperty $p -ErrorAction SilentlyContinue |
-            Where-Object { $_.DisplayName -and (($_.DisplayName -like "*$kw*") -or ($_.InstallLocation -like "*$kw*")) } |
-            Select-Object -First 1
-        if ($e -and $e.InstallLocation) { return $e.InstallLocation.Trim().Trim('"').TrimEnd('\') }
-    }
-    # portable/zip 包没有 ARP 项，回退到 WinGet Packages 目录
-    $pkg = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like "$Id*" } | Select-Object -First 1
-    if ($pkg) { return $pkg.FullName }
-    return ''
-}
-
 $lines = New-Object System.Collections.Generic.List[string]
 $failedCount = 0
 
@@ -87,11 +56,7 @@ if ($code -eq 0) {
     $failedCount++
     Write-Host "[chezmoi] 失败  {{ .name }} ({{ .id }}) (exit $code)"
 }
-$loc = ''
-if ($status -eq 'installed') {
-    $loc = Get-InstallLocation '{{ .id }}' '{{ .name }}'
-}
-$lines.Add("$status`t{{ .name }}`t{{ .id }}`t{{ .desc }}`t$loc")
+$lines.Add("$status`t{{ .name }}`t{{ .id }}`t{{ .desc }}")
 {{ end -}}
 {{- end -}}
 {{ end -}}

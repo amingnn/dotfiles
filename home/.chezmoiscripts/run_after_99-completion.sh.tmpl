@@ -6,21 +6,24 @@ exit 0
 {{ end }}
 
 {{- $osLabel := "Linux" -}}
+{{- $encryptedFiles := "~/.ssh/config.local" -}}
 {{- if eq .chezmoi.os "darwin" -}}
 {{-   $osLabel = "macOS" -}}
+{{-   $encryptedFiles = "~/.ssh/config.local、~/.api" -}}
 {{- end -}}
 {{- $mode := "quick" -}}
 {{- if hasKey . "deploymentMode" -}}
 {{-   $mode = .deploymentMode -}}
 {{- end -}}
-{{- $ageLabel := "未启用" -}}
+{{- $ageText := printf "未启用（未放置 age 私钥，已跳过 %s）" $encryptedFiles -}}
 {{- if index . "hasAgeKey" -}}
-{{-   $ageLabel = "已启用" -}}
+{{-   $ageText = printf "已启用（%s）" $encryptedFiles -}}
 {{- end }}
 
 echo ""
 echo "[chezmoi] 部署完成。"
-printf '  运行环境：%s（%s 档） | 加密同步：%s\n' '{{ $osLabel }}' '{{ $mode }}' '{{ $ageLabel }}'
+printf '  运行环境：%s（%s 档）\n' '{{ $osLabel }}' '{{ $mode }}'
+printf '  加密同步：%s\n' '{{ $ageText }}'
 printf '  配置仓库：%s\n' {{ .chezmoi.workingTree | quote }}
 {{- if eq .chezmoi.os "darwin" }}
 readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.workingTree | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
@@ -33,11 +36,61 @@ else
   printf '  说明文档：%s\n' "$readme_url"
 fi
 
-report_file="${TMPDIR:-/tmp}/chezmoi-packages-report.tsv"
+tmp_dir="${TMPDIR:-/tmp}"
+tab="$(printf '\t')"
+nl="$(printf '\nX')"
+nl="${nl%X}"
+
+changes_file="${tmp_dir}/chezmoi-changes-report.tsv"
+if [ -f "$changes_file" ]; then
+  added_count=0
+  modified_count=0
+  deleted_count=0
+  added_lines=""
+  modified_lines=""
+  deleted_lines=""
+
+  while IFS="$tab" read -r action rel_path; do
+    [ -n "$action" ] || continue
+    case "$action" in
+      added)
+        added_count=$((added_count + 1))
+        added_lines="${added_lines}      - ~/${rel_path}${nl}"
+        ;;
+      modified)
+        modified_count=$((modified_count + 1))
+        modified_lines="${modified_lines}      - ~/${rel_path}${nl}"
+        ;;
+      deleted)
+        deleted_count=$((deleted_count + 1))
+        deleted_lines="${deleted_lines}      - ~/${rel_path}${nl}"
+        ;;
+    esac
+  done <"$changes_file"
+  rm -f "$changes_file"
+
+  echo ""
+  if [ "$added_count" -eq 0 ] && [ "$modified_count" -eq 0 ] && [ "$deleted_count" -eq 0 ]; then
+    echo "  配置变更：无变动"
+  else
+    echo "  配置变更："
+    if [ "$added_count" -gt 0 ]; then
+      printf '    [新增] %d 个\n' "$added_count"
+      printf '%s' "$added_lines"
+    fi
+    if [ "$modified_count" -gt 0 ]; then
+      printf '    [修改] %d 个\n' "$modified_count"
+      printf '%s' "$modified_lines"
+    fi
+    if [ "$deleted_count" -gt 0 ]; then
+      printf '    [删除] %d 个\n' "$deleted_count"
+      printf '%s' "$deleted_lines"
+    fi
+  fi
+fi
+
+report_file="${tmp_dir}/chezmoi-packages-report.tsv"
 if [ -s "$report_file" ]; then
-  tab="$(printf '\t')"
-  nl="$(printf '\nX')"
-  nl="${nl%X}"
   installed_count=0
   skipped_count=0
   failed_count=0
@@ -45,16 +98,12 @@ if [ -s "$report_file" ]; then
   skipped_names=""
   failed_lines=""
 
-  while IFS="$tab" read -r status name id desc location; do
+  while IFS="$tab" read -r status name id desc; do
     [ -n "$status" ] || continue
     case "$status" in
       installed)
         installed_count=$((installed_count + 1))
-        entry="      - ${name} (${id}) - ${desc}"
-        if [ -n "$location" ]; then
-          entry="${entry} -> ${location}"
-        fi
-        installed_lines="${installed_lines}${entry}${nl}"
+        installed_lines="${installed_lines}      - ${name} (${id}) - ${desc}${nl}"
         ;;
       skipped)
         skipped_count=$((skipped_count + 1))

@@ -1,0 +1,52 @@
+{{ printf "\uFEFF" }}{{ if eq .chezmoi.os "windows" -}}
+$reportPath = Join-Path $env:TEMP 'chezmoi-changes-report.tsv'
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$lines = New-Object System.Collections.Generic.List[string]
+$tmpState = Join-Path $env:TEMP ('chezmoi-status-state-' + $PID + '.boltdb')
+
+try {
+    if (Test-Path $reportPath) {
+        Remove-Item $reportPath -Force -ErrorAction SilentlyContinue
+    }
+
+    if (-not [string]::IsNullOrEmpty($env:CHEZMOI_EXECUTABLE) -and
+        -not [string]::IsNullOrEmpty($env:CHEZMOI_WORKING_TREE) -and
+        -not [string]::IsNullOrEmpty($env:CHEZMOI_DEST_DIR)) {
+
+        $cmdArgs = @(
+            'status',
+            '--exclude=dirs,externals,scripts',
+            '--source', $env:CHEZMOI_WORKING_TREE,
+            '--destination', $env:CHEZMOI_DEST_DIR,
+            '--persistent-state', $tmpState
+        )
+        if (-not [string]::IsNullOrEmpty($env:CHEZMOI_CONFIG_FILE) -and (Test-Path $env:CHEZMOI_CONFIG_FILE)) {
+            $cmdArgs += @('--config', $env:CHEZMOI_CONFIG_FILE)
+        }
+
+        $statusOutput = & $env:CHEZMOI_EXECUTABLE @cmdArgs 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            foreach ($line in $statusOutput) {
+                if ([string]::IsNullOrEmpty($line) -or $line.Length -lt 4) { continue }
+                $actionChar = $line.Substring(1, 1)
+                $relPath = $line.Substring(3)
+                switch ($actionChar) {
+                    'A' { $action = 'added' }
+                    'M' { $action = 'modified' }
+                    'D' { $action = 'deleted' }
+                    default { continue }
+                }
+                $lines.Add("$action`t$relPath")
+            }
+            [System.IO.File]::WriteAllLines($reportPath, $lines, $utf8NoBom)
+        }
+    }
+} catch {
+    # 变更采集失败不阻断正常部署
+} finally {
+    if (Test-Path $tmpState) {
+        Remove-Item $tmpState -Force -ErrorAction SilentlyContinue
+    }
+}
+exit 0
+{{ end -}}

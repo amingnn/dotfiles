@@ -1,0 +1,50 @@
+#!/bin/sh
+set -eu
+
+{{ if eq .chezmoi.os "windows" }}
+exit 0
+{{ end }}
+
+tmp_dir="${TMPDIR:-/tmp}"
+report_file="${tmp_dir}/chezmoi-changes-report.tsv"
+tmp_state="${tmp_dir}/chezmoi-status-state.$$.boltdb"
+status_out="${tmp_dir}/chezmoi-status-out.$$"
+trap 'rm -f "$tmp_state" "$status_out"' EXIT INT TERM HUP
+
+rm -f "$report_file"
+
+if [ -z "${CHEZMOI_EXECUTABLE:-}" ] || [ -z "${CHEZMOI_WORKING_TREE:-}" ] || [ -z "${CHEZMOI_DEST_DIR:-}" ]; then
+  exit 0
+fi
+
+set -- "$CHEZMOI_EXECUTABLE" status \
+  --exclude=dirs,externals,scripts \
+  --source "$CHEZMOI_WORKING_TREE" \
+  --destination "$CHEZMOI_DEST_DIR" \
+  --persistent-state "$tmp_state"
+
+if [ -n "${CHEZMOI_CONFIG_FILE:-}" ] && [ -f "$CHEZMOI_CONFIG_FILE" ]; then
+  set -- "$@" --config "$CHEZMOI_CONFIG_FILE"
+fi
+
+if ! "$@" >"$status_out" 2>/dev/null; then
+  exit 0
+fi
+
+: >"$report_file"
+
+while IFS= read -r line; do
+  [ "${#line}" -ge 4 ] || continue
+  rest="${line#?}"
+  action_char="${rest%"${rest#?}"}"
+  rel_path="${line#???}"
+  case "$action_char" in
+    A) action="added" ;;
+    M) action="modified" ;;
+    D) action="deleted" ;;
+    *) continue ;;
+  esac
+  printf '%s\t%s\n' "$action" "$rel_path" >>"$report_file"
+done <"$status_out"
+
+exit 0

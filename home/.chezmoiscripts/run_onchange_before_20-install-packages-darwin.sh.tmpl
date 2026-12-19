@@ -68,7 +68,7 @@ record_pkg() {
   else
     pkg_status="failed"
   fi
-  printf '%s\t%s\t%s\t%s\t\n' "$pkg_status" "$pkg_name" "$pkg_id" "${pkg_desc:--}" >>"$report_file"
+  printf '%s\t%s\t%s\t%s\n' "$pkg_status" "$pkg_name" "$pkg_id" "${pkg_desc:--}" >>"$report_file"
 }
 
 : >"$report_file"

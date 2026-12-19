@@ -7,15 +7,58 @@
 {{- if hasKey . "winGroups" -}}
 {{-   $groups = .winGroups -}}
 {{- end -}}
-{{- $ageLabel := "未启用" -}}
+{{- $encryptedFiles := `~\.ssh\config.local` -}}
+{{- $ageText := printf "未启用（未放置 age 私钥，已跳过 %s）" $encryptedFiles -}}
 {{- if index . "hasAgeKey" -}}
-{{-   $ageLabel = "已启用" -}}
+{{-   $ageText = printf "已启用（%s）" $encryptedFiles -}}
 {{- end -}}
 Write-Host ''
 Write-Host '[chezmoi] 部署完成。'
-Write-Host '  运行环境：Windows（{{ $mode }} 档，分类：{{ join "、" $groups }}） | 加密同步：{{ $ageLabel }}'
+Write-Host '  运行环境：Windows（{{ $mode }} 档，分类：{{ join "、" $groups }}）'
+Write-Host '  加密同步：{{ $ageText }}'
 Write-Host '  配置仓库：{{ .chezmoi.workingTree }}'
 Write-Host '  说明文档：https://github.com/amingnn/dotfiles#readme'
+
+$changesPath = Join-Path $env:TEMP 'chezmoi-changes-report.tsv'
+if (Test-Path $changesPath) {
+    $changes = New-Object System.Collections.Generic.List[object]
+    try {
+        foreach ($line in [System.IO.File]::ReadAllLines($changesPath, [System.Text.Encoding]::UTF8)) {
+            if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            $parts = $line -split "`t", 2
+            if ($parts.Count -lt 2) { continue }
+            $changes.Add([pscustomobject]@{
+                action = $parts[0]
+                path   = '~\' + ($parts[1] -replace '/', '\')
+            })
+        }
+    } catch {
+        $changes.Clear()
+    }
+    Remove-Item $changesPath -ErrorAction SilentlyContinue
+
+    Write-Host ''
+    if ($changes.Count -eq 0) {
+        Write-Host '  配置变更：无变动'
+    } else {
+        $added    = @($changes | Where-Object { $_.action -eq 'added' })
+        $modified = @($changes | Where-Object { $_.action -eq 'modified' })
+        $deleted  = @($changes | Where-Object { $_.action -eq 'deleted' })
+        Write-Host '  配置变更：'
+        if ($added.Count -gt 0) {
+            Write-Host ('    [新增] {0} 个' -f $added.Count)
+            foreach ($item in $added) { Write-Host ('      - {0}' -f $item.path) }
+        }
+        if ($modified.Count -gt 0) {
+            Write-Host ('    [修改] {0} 个' -f $modified.Count)
+            foreach ($item in $modified) { Write-Host ('      - {0}' -f $item.path) }
+        }
+        if ($deleted.Count -gt 0) {
+            Write-Host ('    [删除] {0} 个' -f $deleted.Count)
+            foreach ($item in $deleted) { Write-Host ('      - {0}' -f $item.path) }
+        }
+    }
+}
 
 $reportPath = Join-Path $env:TEMP 'chezmoi-packages-report.tsv'
 if (Test-Path $reportPath) {
@@ -23,15 +66,13 @@ if (Test-Path $reportPath) {
     try {
         foreach ($line in [System.IO.File]::ReadAllLines($reportPath, [System.Text.Encoding]::UTF8)) {
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
-            $parts = $line -split "`t", 5
+            $parts = $line -split "`t", 4
             if ($parts.Count -lt 4) { continue }
-            $loc = if ($parts.Count -ge 5) { $parts[4] } else { '' }
             $items.Add([pscustomobject]@{
-                status   = $parts[0]
-                name     = $parts[1]
-                id       = $parts[2]
-                desc     = $parts[3]
-                location = $loc
+                status = $parts[0]
+                name   = $parts[1]
+                id     = $parts[2]
+                desc   = $parts[3]
             })
         }
     } catch {
@@ -51,11 +92,6 @@ if (Test-Path $reportPath) {
             Write-Host ('    [新装] {0} 个' -f $installed.Count)
             foreach ($item in $installed) {
                 Write-Host ('      - {0} ({1}) - {2}' -f $item.name, $item.id, $item.desc)
-            }
-            Write-Host '    安装目录：'
-            foreach ($item in $installed) {
-                $locText = if ($item.location) { $item.location } else { '未找到（默认 winget / Program Files）' }
-                Write-Host ('      {0}  ->  {1}' -f $item.name, $locText)
             }
         }
         if ($skipped.Count -gt 0) {
