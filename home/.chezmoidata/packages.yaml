@@ -6,66 +6,66 @@ packages:
         - farion1231/ccswitch
         - chen08209/tap
       brew:
-        - chezmoi        # chezmoi：dotfiles 管理器
-        - fastfetch      # fastfetch：快速获取系统信息
-        - fd             # fd：查找文件
-        - gh             # GitHub CLI：GitHub 命令行
-        - git-cliff      # git-cliff：生成 CHANGELOG
-        - node           # Node.js：JavaScript 运行时
+        - { id: chezmoi, name: chezmoi, desc: dotfiles 管理器 }
+        - { id: fastfetch, name: fastfetch, desc: 快速获取系统信息 }
+        - { id: fd, name: fd, desc: 快速文件查找工具 }
+        - { id: gh, name: GitHub CLI, desc: GitHub 命令行工具 }
+        - { id: git-cliff, name: git-cliff, desc: 自动生成 CHANGELOG }
+        - { id: node, name: Node.js, desc: JavaScript 运行时 }
       casks:
-        - raycast              # Raycast：启动器
-        - ghostty              # Ghostty：终端
-        - visual-studio-code   # VS Code：代码编辑器
-        - orbstack             # OrbStack：Docker 桌面
-        - chen08209/tap/flclash   # FlClash：代理客户端
-        - tailscale-app        # Tailscale：内网组网
-        - microsoft-edge       # Edge：浏览器
-        - onedrive             # OneDrive：云同步
-        - snipaste             # Snipaste：截图贴图
-        - uuremote             # UU 远程：远程控制
-        - monitorcontrol       # MonitorControl：显示器控制
-        - pearcleaner          # Pearcleaner：卸载清理
+        - { id: raycast, name: Raycast, desc: 效率启动器 }
+        - { id: ghostty, name: Ghostty, desc: 终端模拟器 }
+        - { id: visual-studio-code, name: VS Code, desc: 代码编辑器 }
+        - { id: orbstack, name: OrbStack, desc: Docker 与 Linux 桌面 }
+        - { id: chen08209/tap/flclash, name: FlClash, desc: 代理客户端 }
+        - { id: tailscale-app, name: Tailscale, desc: 内网组网工具 }
+        - { id: microsoft-edge, name: Microsoft Edge, desc: 浏览器 }
+        - { id: onedrive, name: OneDrive, desc: 云端文件同步 }
+        - { id: snipaste, name: Snipaste, desc: 截图与贴图工具 }
+        - { id: uuremote, name: UU 远程, desc: 远程控制桌面 }
+        - { id: monitorcontrol, name: MonitorControl, desc: 外接显示器亮度与音量控制 }
+        - { id: pearcleaner, name: Pearcleaner, desc: 应用卸载清理工具 }
         # AI
-        - cc-switch            # CC Switch：AI 账号切换
-        - deepseek-harness     # DeepSeek Harness：AI 助手
-        - antigravity          # Antigravity：AI IDE
-        - chatgpt              # ChatGPT：AI 对话
-        - claude               # Claude：AI 对话
+        - { id: cc-switch, name: CC Switch, desc: AI 账号切换工具 }
+        - { id: deepseek-harness, name: DeepSeek Harness, desc: AI 助手客户端 }
+        - { id: antigravity, name: Antigravity, desc: AI IDE }
+        - { id: chatgpt, name: ChatGPT, desc: AI 对话客户端 }
+        - { id: claude, name: Claude, desc: AI 对话客户端 }
 
   linux:
     apt:
-      - fd-find
-      - gh
-      - nodejs
+      - { id: fd-find, name: fd, desc: 快速文件查找工具 }
+      - { id: gh, name: GitHub CLI, desc: GitHub 命令行工具 }
+      - { id: nodejs, name: Node.js, desc: JavaScript 运行时 }
     dnf:
-      - fastfetch
-      - fd-find
-      - gh
-      - nodejs
+      - { id: fastfetch, name: fastfetch, desc: 快速获取系统信息 }
+      - { id: fd-find, name: fd, desc: 快速文件查找工具 }
+      - { id: gh, name: GitHub CLI, desc: GitHub 命令行工具 }
+      - { id: nodejs, name: Node.js, desc: JavaScript 运行时 }
 
   windows:
     groups:
       core:
-        - Git.Git              # Git：版本控制
-        - Microsoft.PowerToys  # PowerToys：系统增强工具
-        - Bandisoft.Bandizip   # Bandizip：压缩软件
-        - chen08209.FlClash
-        - Tailscale.Tailscale
-        - Microsoft.OneDrive
-        - Microsoft.VisualStudioCode
-        - Fastfetch-cli.Fastfetch
-        - astral-sh.uv         # uv：Python 包管理器
-        - GitHub.cli
-        - OpenJS.NodeJS.LTS    # Node.js：JavaScript 运行时
-        - liule.Snipaste
+        - { id: Git.Git, name: Git, desc: 版本控制工具 }
+        - { id: Microsoft.PowerToys, name: PowerToys, desc: Windows 系统增强工具 }
+        - { id: Bandisoft.Bandizip, name: Bandizip, desc: 解压缩软件 }
+        - { id: chen08209.FlClash, name: FlClash, desc: 代理客户端 }
+        - { id: Tailscale.Tailscale, name: Tailscale, desc: 内网组网工具 }
+        - { id: Microsoft.OneDrive, name: OneDrive, desc: 云端文件同步 }
+        - { id: Microsoft.VisualStudioCode, name: VS Code, desc: 代码编辑器 }
+        - { id: Fastfetch-cli.Fastfetch, name: fastfetch, desc: 快速获取系统信息 }
+        - { id: astral-sh.uv, name: uv, desc: Python 包与环境管理器 }
+        - { id: GitHub.cli, name: GitHub CLI, desc: GitHub 命令行工具 }
+        - { id: OpenJS.NodeJS.LTS, name: Node.js, desc: JavaScript 运行时（LTS） }
+        - { id: liule.Snipaste, name: Snipaste, desc: 截图与贴图工具 }
       ai:
-        - DeepSeek.DeepSeekHarness
-        - OpenAI.ChatGPT
-        - Google.Antigravity
-        - farion1231.CC-Switch
+        - { id: DeepSeek.DeepSeekHarness, name: DeepSeek Harness, desc: AI 助手客户端 }
+        - { id: OpenAI.ChatGPT, name: ChatGPT, desc: AI 对话客户端 }
+        - { id: Google.Antigravity, name: Antigravity, desc: AI IDE }
+        - { id: farion1231.CC-Switch, name: CC Switch, desc: AI 账号切换工具 }
       office:
-        - Tencent.WeChat.Universal        # 微信：即时通讯
-        - Youdao.YoudaoTranslate          # 有道翻译：词典翻译
-        - CharlesMilette.TranslucentTB    # TranslucentTB：任务栏透明
-        - NetEase.UURemote
-        - NetEase.CloudMusic              # 网易云音乐：音乐播放
+        - { id: Tencent.WeChat.Universal, name: 微信, desc: 即时通讯 }
+        - { id: Youdao.YoudaoTranslate, name: 有道翻译, desc: 词典与翻译工具 }
+        - { id: CharlesMilette.TranslucentTB, name: TranslucentTB, desc: 任务栏透明美化 }
+        - { id: NetEase.UURemote, name: UU 远程, desc: 远程控制桌面 }
+        - { id: NetEase.CloudMusic, name: 网易云音乐, desc: 音乐播放器 }

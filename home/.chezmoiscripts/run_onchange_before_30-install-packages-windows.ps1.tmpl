@@ -29,7 +29,7 @@ if ($isAdmin) {
 $SKIP   = @([int]0x8A150061, [int]0x8A15010D, [int]0x8A15010E)
 $REBOOT = @([int]0x8A150109, [int]0x8A15010A, [int]0x8A15010B)
 
-# 查安装目录用的显示名关键字（新增包建议补充，否则退回 ID 末段模糊匹配）
+# 查安装目录用的显示名关键字（新增包建议补充，否则回退显示名或 ID 末段）
 $display = @{
   'Microsoft.VisualStudioCode' = 'Visual Studio Code'
   'DeepSeek.DeepSeekHarness'   = 'DeepSeek Harness'
@@ -38,8 +38,9 @@ $display = @{
   'Tencent.WeChat.Universal'   = 'Weixin'
 }
 
-function Get-InstallLocation([string]$Id) {
+function Get-InstallLocation([string]$Id, [string]$Name) {
     $kw = $display[$Id]
+    if ([string]::IsNullOrEmpty($kw)) { $kw = $Name }
     if ([string]::IsNullOrEmpty($kw)) { $kw = ($Id -split '\.')[-1] }
     $paths = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
@@ -56,42 +57,49 @@ function Get-InstallLocation([string]$Id) {
     $pkg = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "$Id*" } | Select-Object -First 1
     if ($pkg) { return $pkg.FullName }
-    return $null
+    return ''
 }
 
-$report = New-Object System.Collections.Generic.List[object]
+$lines = New-Object System.Collections.Generic.List[string]
+$failedCount = 0
 
 Write-Host ''
 Write-Host '[chezmoi] 开始安装软件清单...'
 
-{{ range $group, $ids := .packages.windows.groups -}}
+{{ range $group, $pkgs := .packages.windows.groups -}}
 {{- if has $group $selected -}}
 Write-Host ''
 Write-Host ('[chezmoi] --- {{ $group }} ---')
-{{ range $ids -}}
-winget install --id '{{ . }}' --exact --source winget --no-upgrade --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
+{{ range $pkgs -}}
+winget install --id '{{ .id }}' --exact --source winget --no-upgrade --silent --disable-interactivity --accept-package-agreements --accept-source-agreements
 $code = $LASTEXITCODE
 if ($code -eq 0) {
     $status = 'installed'
-    Write-Host "[chezmoi] 安装  {{ . }}"
+    Write-Host '[chezmoi] 安装  {{ .name }} ({{ .id }})'
 } elseif ($code -in $SKIP) {
     $status = 'skipped'
-    Write-Host "[chezmoi] 跳过  {{ . }}"
+    Write-Host '[chezmoi] 跳过  {{ .name }} ({{ .id }})'
 } elseif ($code -in $REBOOT) {
     $status = 'reboot'
-    Write-Host "[chezmoi] 重启  {{ . }}"
+    Write-Host '[chezmoi] 重启  {{ .name }} ({{ .id }})'
 } else {
     $status = 'failed'
-    Write-Host "[chezmoi] 失败  {{ . }} (exit $code)"
+    $failedCount++
+    Write-Host "[chezmoi] 失败  {{ .name }} ({{ .id }}) (exit $code)"
 }
-$report.Add([pscustomobject]@{ id = '{{ . }}'; status = $status; location = (Get-InstallLocation '{{ . }}') })
+$loc = ''
+if ($status -eq 'installed') {
+    $loc = Get-InstallLocation '{{ .id }}' '{{ .name }}'
+}
+$lines.Add("$status`t{{ .name }}`t{{ .id }}`t{{ .desc }}`t$loc")
 {{ end -}}
 {{- end -}}
 {{ end -}}
 
-$report | ConvertTo-Json -Compress | Set-Content -Path (Join-Path $env:TEMP 'chezmoi-winget-report.json') -Encoding UTF8
+$reportPath = Join-Path $env:TEMP 'chezmoi-packages-report.tsv'
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllLines($reportPath, $lines, $utf8NoBom)
 
-$failedCount = @($report | Where-Object { $_.status -eq 'failed' }).Count
 if ($failedCount -gt 0) { exit 1 }
 exit 0
 {{ end -}}

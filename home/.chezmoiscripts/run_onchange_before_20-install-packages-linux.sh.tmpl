@@ -10,22 +10,96 @@ if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
   sudo_cmd="sudo"
 fi
 
+tmp_dir="${TMPDIR:-/tmp}"
+before_pkgs="${tmp_dir}/chezmoi-linux-pkgs-before.$$"
+report_file="${tmp_dir}/chezmoi-packages-report.tsv"
+trap 'rm -f "$before_pkgs"' EXIT INT TERM HUP
+: >"$before_pkgs"
+
+pkg_mgr=""
 if command -v apt-get >/dev/null 2>&1; then
-  echo "[chezmoi] 正在通过 apt 安装 Linux 软件清单..."
-  $sudo_cmd apt-get update -y
-  $sudo_cmd apt-get install -y --no-upgrade {{ join " " .packages.linux.apt }}
+  pkg_mgr="apt"
 elif command -v dnf >/dev/null 2>&1; then
-  echo "[chezmoi] 正在通过 dnf 安装 Linux 软件清单..."
-  $sudo_cmd dnf install -y {{ join " " .packages.linux.dnf }}
+  pkg_mgr="dnf"
 elif command -v yum >/dev/null 2>&1; then
-  echo "[chezmoi] 正在通过 yum 安装 Linux 软件清单..."
-  $sudo_cmd yum install -y {{ join " " .packages.linux.dnf }}
-else
-  echo "[chezmoi] 未识别的包管理器，跳过软件清单安装。" >&2
+  pkg_mgr="yum"
 fi
+
+is_installed() {
+  case "$pkg_mgr" in
+    apt)
+      dpkg-query -W -f='${Status}\n' "$1" 2>/dev/null | grep -qx 'install ok installed'
+      ;;
+    dnf | yum)
+      rpm -q "$1" >/dev/null 2>&1
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+record_pkg() {
+  pkg_id="$1"
+  pkg_name="$2"
+  pkg_desc="$3"
+  if grep -qxF "$pkg_id" "$before_pkgs"; then
+    pkg_status="skipped"
+  elif is_installed "$pkg_id"; then
+    pkg_status="installed"
+  else
+    pkg_status="failed"
+  fi
+  printf '%s\t%s\t%s\t%s\t\n' "$pkg_status" "$pkg_name" "$pkg_id" "${pkg_desc:--}" >>"$report_file"
+}
+
+install_rc=0
+case "$pkg_mgr" in
+  apt)
+    {{ range .packages.linux.apt -}}
+    if is_installed '{{ .id }}'; then printf '%s\n' '{{ .id }}' >>"$before_pkgs"; fi
+    {{ end -}}
+    echo "[chezmoi] 正在通过 apt 安装 Linux 软件清单..."
+    $sudo_cmd apt-get update -y || install_rc=$?
+    if [ "$install_rc" -eq 0 ]; then
+      $sudo_cmd apt-get install -y --no-upgrade{{ range .packages.linux.apt }} {{ .id }}{{ end }} || install_rc=$?
+    fi
+    : >"$report_file"
+    {{ range .packages.linux.apt -}}
+    record_pkg '{{ .id }}' '{{ .name }}' '{{ .desc }}'
+    {{ end -}}
+    ;;
+  dnf)
+    {{ range .packages.linux.dnf -}}
+    if is_installed '{{ .id }}'; then printf '%s\n' '{{ .id }}' >>"$before_pkgs"; fi
+    {{ end -}}
+    echo "[chezmoi] 正在通过 dnf 安装 Linux 软件清单..."
+    $sudo_cmd dnf install -y{{ range .packages.linux.dnf }} {{ .id }}{{ end }} || install_rc=$?
+    : >"$report_file"
+    {{ range .packages.linux.dnf -}}
+    record_pkg '{{ .id }}' '{{ .name }}' '{{ .desc }}'
+    {{ end -}}
+    ;;
+  yum)
+    {{ range .packages.linux.dnf -}}
+    if is_installed '{{ .id }}'; then printf '%s\n' '{{ .id }}' >>"$before_pkgs"; fi
+    {{ end -}}
+    echo "[chezmoi] 正在通过 yum 安装 Linux 软件清单..."
+    $sudo_cmd yum install -y{{ range .packages.linux.dnf }} {{ .id }}{{ end }} || install_rc=$?
+    : >"$report_file"
+    {{ range .packages.linux.dnf -}}
+    record_pkg '{{ .id }}' '{{ .name }}' '{{ .desc }}'
+    {{ end -}}
+    ;;
+  *)
+    echo "[chezmoi] 未识别的包管理器，跳过软件清单安装。" >&2
+    ;;
+esac
 
 # Debian/Ubuntu 的 fd-find 命令名是 fdfind，补一个 fd 软链接
 if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
   mkdir -p "$HOME/.local/bin"
   ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
 fi
+
+exit "$install_rc"

@@ -1,43 +1,85 @@
 {{ printf "\uFEFF" }}{{ if eq .chezmoi.os "windows" -}}
+{{- $mode := "quick" -}}
+{{- if hasKey . "deploymentMode" -}}
+{{-   $mode = .deploymentMode -}}
+{{- end -}}
+{{- $groups := list "core" -}}
+{{- if hasKey . "winGroups" -}}
+{{-   $groups = .winGroups -}}
+{{- end -}}
+{{- $ageLabel := "未启用" -}}
+{{- if index . "hasAgeKey" -}}
+{{-   $ageLabel = "已启用" -}}
+{{- end -}}
 Write-Host ''
 Write-Host '[chezmoi] 部署完成。'
+Write-Host '  运行环境：Windows（{{ $mode }} 档，分类：{{ join "、" $groups }}） | 加密同步：{{ $ageLabel }}'
+Write-Host '  配置仓库：{{ .chezmoi.workingTree }}'
+Write-Host '  说明文档：https://github.com/amingnn/dotfiles#readme'
 
-$reportPath = Join-Path $env:TEMP 'chezmoi-winget-report.json'
+$reportPath = Join-Path $env:TEMP 'chezmoi-packages-report.tsv'
 if (Test-Path $reportPath) {
-    $report = @()
-    try { $report = @(Get-Content $reportPath -Raw | ConvertFrom-Json | ForEach-Object { $_ }) } catch { $report = @() }
+    $items = New-Object System.Collections.Generic.List[object]
+    try {
+        foreach ($line in [System.IO.File]::ReadAllLines($reportPath, [System.Text.Encoding]::UTF8)) {
+            if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            $parts = $line -split "`t", 5
+            if ($parts.Count -lt 4) { continue }
+            $loc = if ($parts.Count -ge 5) { $parts[4] } else { '' }
+            $items.Add([pscustomobject]@{
+                status   = $parts[0]
+                name     = $parts[1]
+                id       = $parts[2]
+                desc     = $parts[3]
+                location = $loc
+            })
+        }
+    } catch {
+        $items.Clear()
+    }
+    Remove-Item $reportPath -ErrorAction SilentlyContinue
 
-    if ($report.Count -gt 0) {
-        $installed = @($report | Where-Object { $_.status -eq 'installed' })
-        $skipped   = @($report | Where-Object { $_.status -eq 'skipped' })
-        $reboot    = @($report | Where-Object { $_.status -eq 'reboot' })
-        $failed    = @($report | Where-Object { $_.status -eq 'failed' })
+    if ($items.Count -gt 0) {
+        $installed = @($items | Where-Object { $_.status -eq 'installed' })
+        $skipped   = @($items | Where-Object { $_.status -eq 'skipped' })
+        $reboot    = @($items | Where-Object { $_.status -eq 'reboot' })
+        $failed    = @($items | Where-Object { $_.status -eq 'failed' })
 
         Write-Host ''
         Write-Host '  软件清单结果：'
-        Write-Host ('    [跳过] 已存在 {0} 个' -f $skipped.Count)
-        if ($skipped.Count) { Write-Host ('      ' + ($skipped.id -join '、')) }
-        Write-Host ('    [安装] 本次新装 {0} 个' -f $installed.Count)
-        if ($installed.Count) {
-            Write-Host ('      ' + ($installed.id -join '、'))
-            Write-Host ''
+        if ($installed.Count -gt 0) {
+            Write-Host ('    [新装] {0} 个' -f $installed.Count)
+            foreach ($item in $installed) {
+                Write-Host ('      - {0} ({1}) - {2}' -f $item.name, $item.id, $item.desc)
+            }
             Write-Host '    安装目录：'
             foreach ($item in $installed) {
-                $loc = if ($item.location) { $item.location } else { '未找到（默认 winget / Program Files）' }
-                Write-Host ('      {0}  ->  {1}' -f $item.id, $loc)
+                $locText = if ($item.location) { $item.location } else { '未找到（默认 winget / Program Files）' }
+                Write-Host ('      {0}  ->  {1}' -f $item.name, $locText)
             }
         }
-        if ($reboot.Count) { Write-Host ('    [重启] {0} 个：{1}' -f $reboot.Count, ($reboot.id -join '、')) }
-        if ($failed.Count) { Write-Host ('    [失败] {0} 个：{1}' -f $failed.Count, ($failed.id -join '、')) }
+        if ($skipped.Count -gt 0) {
+            Write-Host ('    [跳过] 已存在 {0} 个：{1}' -f $skipped.Count, ($skipped.name -join '、'))
+        }
+        if ($reboot.Count -gt 0) {
+            Write-Host ('    [重启] {0} 个' -f $reboot.Count)
+            foreach ($item in $reboot) {
+                Write-Host ('      - {0} ({1}) - {2}' -f $item.name, $item.id, $item.desc)
+            }
+        }
+        if ($failed.Count -gt 0) {
+            Write-Host ('    [失败] {0} 个' -f $failed.Count)
+            foreach ($item in $failed) {
+                Write-Host ('      - {0} ({1}) - {2}' -f $item.name, $item.id, $item.desc)
+            }
+        }
     }
-    Remove-Item $reportPath -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
-{{- if index . "hasAgeKey" }}
-Write-Host '已启用加密配置同步；API 密钥 / 代理在对应应用与 FlClash 订阅里自行填写。'
-{{- else }}
-Write-Host '如需同步加密的 SSH 私有主机，请将 age 私钥放到 ~\.config\chezmoi\key.txt 后运行 chezmoi init --apply。'
-Write-Host 'API 密钥 / 代理：在对应应用与 FlClash 订阅里自行填写。'
+Write-Host '  后续提示：'
+{{- if not (index . "hasAgeKey") }}
+Write-Host '    - 如需同步加密的 SSH 私有主机，请将 age 私钥放到 ~\.config\chezmoi\key.txt 后运行 chezmoi init --apply。'
 {{- end }}
+Write-Host '    - API 密钥与代理请在对应应用和 FlClash 订阅中填写。'
 {{ end -}}

@@ -1,0 +1,104 @@
+#!/bin/sh
+set -eu
+
+{{ if eq .chezmoi.os "windows" }}
+exit 0
+{{ end }}
+
+{{- $osLabel := "Linux" -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   $osLabel = "macOS" -}}
+{{- end -}}
+{{- $mode := "quick" -}}
+{{- if hasKey . "deploymentMode" -}}
+{{-   $mode = .deploymentMode -}}
+{{- end -}}
+{{- $ageLabel := "未启用" -}}
+{{- if index . "hasAgeKey" -}}
+{{-   $ageLabel = "已启用" -}}
+{{- end }}
+
+echo ""
+echo "[chezmoi] 部署完成。"
+printf '  运行环境：%s（%s 档） | 加密同步：%s\n' '{{ $osLabel }}' '{{ $mode }}' '{{ $ageLabel }}'
+printf '  配置仓库：%s\n' {{ .chezmoi.workingTree | quote }}
+{{- if eq .chezmoi.os "darwin" }}
+readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.workingTree | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
+{{- else }}
+readme_url='https://github.com/amingnn/dotfiles#readme'
+{{- end }}
+if [ -t 1 ]; then
+  printf '  说明文档：\033]8;;%s\033\\README\033]8;;\033\\\n' "$readme_url"
+else
+  printf '  说明文档：%s\n' "$readme_url"
+fi
+
+report_file="${TMPDIR:-/tmp}/chezmoi-packages-report.tsv"
+if [ -s "$report_file" ]; then
+  tab="$(printf '\t')"
+  nl="$(printf '\nX')"
+  nl="${nl%X}"
+  installed_count=0
+  skipped_count=0
+  failed_count=0
+  installed_lines=""
+  skipped_names=""
+  failed_lines=""
+
+  while IFS="$tab" read -r status name id desc location; do
+    [ -n "$status" ] || continue
+    case "$status" in
+      installed)
+        installed_count=$((installed_count + 1))
+        entry="      - ${name} (${id}) - ${desc}"
+        if [ -n "$location" ]; then
+          entry="${entry} -> ${location}"
+        fi
+        installed_lines="${installed_lines}${entry}${nl}"
+        ;;
+      skipped)
+        skipped_count=$((skipped_count + 1))
+        if [ -z "$skipped_names" ]; then
+          skipped_names="$name"
+        else
+          skipped_names="${skipped_names}、${name}"
+        fi
+        ;;
+      failed)
+        failed_count=$((failed_count + 1))
+        failed_lines="${failed_lines}      - ${name} (${id}) - ${desc}${nl}"
+        ;;
+    esac
+  done <"$report_file"
+  rm -f "$report_file"
+
+  if [ "$installed_count" -gt 0 ] || [ "$skipped_count" -gt 0 ] || [ "$failed_count" -gt 0 ]; then
+    echo ""
+    echo "  软件清单结果："
+    if [ "$installed_count" -gt 0 ]; then
+      printf '    [新装] %d 个\n' "$installed_count"
+      printf '%s' "$installed_lines"
+    fi
+    if [ "$skipped_count" -gt 0 ]; then
+      printf '    [跳过] 已存在 %d 个：%s\n' "$skipped_count" "$skipped_names"
+    fi
+    if [ "$failed_count" -gt 0 ]; then
+      printf '    [失败] %d 个\n' "$failed_count"
+      printf '%s' "$failed_lines"
+    fi
+  fi
+fi
+
+echo ""
+echo "  后续提示："
+{{- if not (index . "hasAgeKey") }}
+{{-   if eq .chezmoi.os "darwin" }}
+echo "    - 如需同步加密的 SSH 私有主机和 Mac API，请将 age 私钥放到 ~/.config/chezmoi/key.txt 后运行 chezmoi init --apply。"
+{{-   else }}
+echo "    - 如需同步加密的 SSH 私有主机，请将 age 私钥放到 ~/.config/chezmoi/key.txt 后运行 chezmoi init --apply。"
+{{-   end }}
+{{- end }}
+{{- if eq .chezmoi.os "darwin" }}
+echo "    - 如需使用代理，请检查 FlClash 订阅。"
+{{- end }}
+echo "    - 重新打开终端或运行 exec zsh -l 加载配置。"

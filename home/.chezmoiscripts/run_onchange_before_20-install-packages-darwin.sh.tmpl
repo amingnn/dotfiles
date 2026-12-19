@@ -17,20 +17,66 @@ command -v brew >/dev/null 2>&1 || {
   exit 1
 }
 
-tmp="${TMPDIR:-/tmp}/Brewfile.chezmoi.$$"
-trap 'rm -f "$tmp"' EXIT INT TERM HUP
+tmp_dir="${TMPDIR:-/tmp}"
+tmp="${tmp_dir}/Brewfile.chezmoi.$$"
+before_brew="${tmp_dir}/chezmoi-brew-before.$$"
+after_brew="${tmp_dir}/chezmoi-brew-after.$$"
+before_cask="${tmp_dir}/chezmoi-cask-before.$$"
+after_cask="${tmp_dir}/chezmoi-cask-after.$$"
+report_file="${tmp_dir}/chezmoi-packages-report.tsv"
+trap 'rm -f "$tmp" "$before_brew" "$after_brew" "$before_cask" "$after_cask"' EXIT INT TERM HUP
 
 cat >"$tmp" <<'EOF'
-{{ range .packages.darwin.homebrew.taps }}
+{{ range .packages.darwin.homebrew.taps -}}
 tap "{{ . }}"
-{{ end }}
-{{ range .packages.darwin.homebrew.brew }}
-brew "{{ . }}"
-{{ end }}
-{{ range .packages.darwin.homebrew.casks }}
-cask "{{ . }}"
-{{ end }}
+{{ end -}}
+{{ range .packages.darwin.homebrew.brew -}}
+brew "{{ .id }}"
+{{ end -}}
+{{ range .packages.darwin.homebrew.casks -}}
+cask "{{ .id }}"
+{{ end -}}
 EOF
 
+brew list --formula 2>/dev/null >"$before_brew" || : >"$before_brew"
+brew list --cask 2>/dev/null >"$before_cask" || : >"$before_cask"
+
 echo "[chezmoi] 正在通过 brew bundle 安装 Homebrew 软件包..."
-brew bundle --no-upgrade --file="$tmp"
+bundle_rc=0
+brew bundle --no-upgrade --file="$tmp" || bundle_rc=$?
+
+brew list --formula 2>/dev/null >"$after_brew" || : >"$after_brew"
+brew list --cask 2>/dev/null >"$after_cask" || : >"$after_cask"
+
+record_pkg() {
+  pkg_kind="$1"
+  pkg_id="$2"
+  pkg_name="$3"
+  pkg_desc="$4"
+  pkg_token="${pkg_id##*/}"
+  if [ "$pkg_kind" = "cask" ]; then
+    pkg_before="$before_cask"
+    pkg_after="$after_cask"
+  else
+    pkg_before="$before_brew"
+    pkg_after="$after_brew"
+  fi
+  if grep -qxF "$pkg_token" "$pkg_before"; then
+    pkg_status="skipped"
+  elif grep -qxF "$pkg_token" "$pkg_after"; then
+    pkg_status="installed"
+  else
+    pkg_status="failed"
+  fi
+  printf '%s\t%s\t%s\t%s\t\n' "$pkg_status" "$pkg_name" "$pkg_id" "${pkg_desc:--}" >>"$report_file"
+}
+
+: >"$report_file"
+{{ range .packages.darwin.homebrew.brew -}}
+record_pkg brew '{{ .id }}' '{{ .name }}' '{{ .desc }}'
+{{ end -}}
+{{ range .packages.darwin.homebrew.casks -}}
+record_pkg cask '{{ .id }}' '{{ .name }}' '{{ .desc }}'
+{{ end -}}
+
+exit "$bundle_rc"
