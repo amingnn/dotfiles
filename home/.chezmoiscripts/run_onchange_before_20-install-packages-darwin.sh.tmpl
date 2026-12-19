@@ -33,4 +33,4 @@ cask "{{ . }}"
 EOF
 
 echo "[chezmoi] 正在通过 brew bundle 安装 Homebrew 软件包..."
-brew bundle --file="$tmp"
+brew bundle --no-upgrade --file="$tmp"

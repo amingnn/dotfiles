@@ -13,7 +13,7 @@ fi
 if command -v apt-get >/dev/null 2>&1; then
   echo "[chezmoi] 正在通过 apt 安装 Linux 软件清单..."
   $sudo_cmd apt-get update -y
-  $sudo_cmd apt-get install -y {{ join " " .packages.linux.apt }}
+  $sudo_cmd apt-get install -y --no-upgrade {{ join " " .packages.linux.apt }}
 elif command -v dnf >/dev/null 2>&1; then
   echo "[chezmoi] 正在通过 dnf 安装 Linux 软件清单..."
   $sudo_cmd dnf install -y {{ join " " .packages.linux.dnf }}

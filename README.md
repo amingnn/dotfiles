@@ -134,5 +134,5 @@ dotfiles/
 - 进入仓库：`chezmoi cd`
 - 更新到已发布版本：`chezmoi update`
 - 修改安装应用：编辑 `home/.chezmoidata/packages.yaml`，再运行 `chezmoi apply`。移除清单项不会卸载应用。
-- 查看 Windows 软件更新：`winget upgrade`。更新单个软件：`winget upgrade --id <软件 ID> --exact`。清单安装会跳过已安装应用的升级。
+- 软件更新：清单安装（Mac / Linux / Windows）均跳过已安装应用的升级，需手动更新（Mac 用 `brew upgrade`，Windows 用 `winget upgrade` 或 `winget upgrade --id <软件 ID> --exact`）。
 
