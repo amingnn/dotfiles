@@ -90,7 +90,7 @@ flowchart TD
 | SSH 配置 | 公开通用配置；私有主机清单（`config.local`）经 age 加密同步 | 是 | 是 | 是 |
 | SSH 登录公钥 | 幂等追加允许登录的公钥（保留目标机原有公钥），用于被控端 | - | 是 | - |
 | API 配置 | 私密 API 环境变量（`~/.api`），经 age 加密同步 | 加密 | - | - |
-| AI 配置 | 通用规则和人物设定 | 是 | 是 | 是 |
+| AI 配置 | 通用规则、人物设定和技能仓库（`~/.agents/skills`） | 是 | 是 | 是 |
 | 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
 | 代理配置 | Git、npm、Shell、Windows winget 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
 | 桌面应用配置 | Ghostty 配置 | 是 | - | - |
@@ -105,7 +105,7 @@ dotfiles/
 ├── .github/workflows/ci.yml          跨平台模板与脚本 CI 检查
 └── home/
     ├── .chezmoi.yaml.tmpl            本机参数
-    ├── .chezmoidata/                 软件清单与镜像源清单
+    ├── .chezmoidata/                 软件清单、镜像源与外部仓库清单
     ├── .chezmoitemplates/            复用模板（Snipaste、PowerShell Profile）
     ├── .chezmoiscripts/              初始化、权限检测和安装脚本
     ├── dot_zshrc.tmpl                Zsh 入口（Mac、Linux）
@@ -123,7 +123,8 @@ dotfiles/
 
 ### 共享配置
 
-- Claude Code、Codex、Antigravity 和 DeepSeek Harness 通过软链接共享 `~/.agents/AGENTS.md` 和 `~/.agents/skills/`。Skills 由独立仓库管理，chezmoi 只创建链接。
+- Claude Code、Codex、Antigravity 和 DeepSeek Harness 通过软链接共享 `~/.agents/AGENTS.md` 和 `~/.agents/skills/`。
+- `~/.agents/skills/` 由独立仓库 [amingnn/agents-skills](https://github.com/amingnn/agents-skills) 管理，chezmoi 在部署前自动克隆（优先官方 GitHub，失败自动回退镜像源并将推送远端指回官方 GitHub）；已存在且工作区干净时自动快进拉取，有未提交改动或非独立仓库时保留原状不覆盖。如需跳过同步，可设置 `DOTFILES_SKIP_SKILLS=1` 或 `DOTFILES_SKIP_EXTERNALS=1`。
 
 
 ## 维护

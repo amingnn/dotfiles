@@ -84,6 +84,6 @@ Library
 .npmrc
 {{ end -}}
 
-# Skills 由独立仓库管理，只部署各工具的软链接
+# Skills 由 amingnn/agents-skills 独立仓库通过脚本同步，chezmoi 只部署各工具的软链接
 .agents/skills
 .agents/skills/**

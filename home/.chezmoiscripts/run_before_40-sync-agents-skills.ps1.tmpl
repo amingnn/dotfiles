@@ -1,0 +1,292 @@
+{{ printf "\uFEFF" }}{{ if eq .chezmoi.os "windows" -}}
+$ErrorActionPreference = 'Continue'
+
+$reportPath = Join-Path $env:TEMP 'chezmoi-skills-report.tsv'
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+if (Test-Path $reportPath) {
+    Remove-Item $reportPath -Force -ErrorAction SilentlyContinue
+}
+
+function Write-SkillsReport {
+    param(
+        [string]$Status,
+        [string]$Detail
+    )
+    try {
+        [System.IO.File]::WriteAllText($reportPath, "$Status`t$Detail`n", $utf8NoBom)
+    } catch {
+        # 报告写入失败不阻断正常部署
+    }
+}
+
+if ($env:DOTFILES_SKIP_EXTERNALS -eq '1' -or $env:DOTFILES_SKIP_SKILLS -eq '1') {
+    exit 0
+}
+
+$destHome = if (-not [string]::IsNullOrEmpty($env:CHEZMOI_DEST_DIR)) { $env:CHEZMOI_DEST_DIR } else { $HOME }
+$skillsDir = Join-Path (Join-Path $destHome '.agents') 'skills'
+$repoUrl = '{{ .agentsSkillsRepo }}'
+$repoBase = $repoUrl.TrimEnd('/') -replace '\.git$', ''
+$mirrors = @(
+{{- range .githubMirrors }}
+    '{{ . }}',
+{{- end }}
+)
+
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Warning "[chezmoi] 未找到 git，跳过技能仓库同步（$skillsDir）。"
+    Write-SkillsReport 'skipped' '未找到 git，已跳过同步'
+    exit 0
+}
+
+$env:GIT_TERMINAL_PROMPT = '0'
+$curlCmd = Get-Command curl.exe -ErrorAction SilentlyContinue
+
+function Get-GitProxy {
+    $p = (& git config --get https.proxy 2>$null)
+    if ([string]::IsNullOrWhiteSpace($p)) {
+        $p = (& git config --get http.proxy 2>$null)
+    }
+    if ($null -eq $p) { return '' }
+    return ($p | Select-Object -First 1).Trim()
+}
+
+function Invoke-WithoutProxyEnv {
+    param([scriptblock]$Action)
+    $keys = @('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY')
+    $saved = @{}
+    foreach ($k in $keys) {
+        $saved[$k] = [System.Environment]::GetEnvironmentVariable($k, 'Process')
+        [System.Environment]::SetEnvironmentVariable($k, $null, 'Process')
+    }
+    try {
+        & $Action
+    } finally {
+        foreach ($k in $keys) {
+            [System.Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process')
+        }
+    }
+}
+
+function Test-GitRepoReachable {
+    param(
+        [string]$Url,
+        [ValidateSet('proxy', 'direct')]
+        [string]$Mode
+    )
+    if (-not $curlCmd) {
+        return $true
+    }
+    if ($Url -notmatch '^https?://') {
+        return $true
+    }
+    $refsUrl = $Url.TrimEnd('/') + '/info/refs?service=git-upload-pack'
+    $probeFile = Join-Path $env:TEMP ('chezmoi-skills-probe-' + $PID + '-' + [guid]::NewGuid().ToString('N'))
+    try {
+        $curlArgs = @('-fsSL', '--connect-timeout', '5', '--max-time', '8', '-o', $probeFile)
+        if ($Mode -eq 'direct') {
+            $curlArgs += @('--noproxy', '*')
+        } else {
+            $gitProxy = Get-GitProxy
+            if (-not [string]::IsNullOrEmpty($gitProxy)) {
+                $curlArgs += @('--proxy', $gitProxy)
+            }
+        }
+        $curlArgs += $refsUrl
+        & $curlCmd.Source @curlArgs 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $probeFile)) {
+            return $false
+        }
+        $content = [System.IO.File]::ReadAllText($probeFile)
+        return $content -match 'git-upload-pack'
+    } catch {
+        return $false
+    } finally {
+        if (Test-Path $probeFile) {
+            Remove-Item $probeFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Invoke-GitWithTimeout {
+    param(
+        [string[]]$GitArgs,
+        [switch]$Direct
+    )
+    $baseArgs = @('-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=10')
+    if ($Direct) {
+        $baseArgs += @('-c', 'http.proxy=', '-c', 'https.proxy=')
+        Invoke-WithoutProxyEnv {
+            & git @baseArgs @GitArgs 2>$null | Out-Null
+        }
+    } else {
+        & git @baseArgs @GitArgs 2>$null | Out-Null
+    }
+    return $LASTEXITCODE
+}
+
+function Test-IsOfficialRepoUrl {
+    param([string]$Url)
+    if ([string]::IsNullOrWhiteSpace($Url)) { return $false }
+    $normalized = $Url.Trim().TrimEnd('/') -replace '\.git$', ''
+    return $normalized -ieq $repoBase
+}
+
+function Invoke-CloneSkillsRepo {
+    $parentDir = Split-Path -Parent $skillsDir
+    if (-not (Test-Path $parentDir)) {
+        New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+    }
+
+    # 1. 官方 GitHub（沿用当前 git/环境代理配置）
+    if (Test-GitRepoReachable -Url $repoUrl -Mode 'proxy') {
+        $code = Invoke-GitWithTimeout -GitArgs @('clone', '--quiet', $repoUrl, $skillsDir)
+        if ($code -eq 0) {
+            Write-Host "[chezmoi] 已克隆技能仓库：$skillsDir"
+            Write-SkillsReport 'cloned' '已克隆（官方 GitHub）'
+            return
+        }
+        if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # 2. 绕过代理依次尝试镜像源（克隆后将推送远端指回官方 GitHub）
+    foreach ($mirror in $mirrors) {
+        $mirrorPrefix = $mirror.TrimEnd('/')
+        $mirrorUrl = "$mirrorPrefix/$repoUrl"
+        if (Test-GitRepoReachable -Url $mirrorUrl -Mode 'direct') {
+            $code = Invoke-GitWithTimeout -GitArgs @('clone', '--quiet', $mirrorUrl, $skillsDir) -Direct
+            if ($code -eq 0) {
+                & git -C $skillsDir remote set-url --push origin $repoUrl 2>$null | Out-Null
+                Write-Host "[chezmoi] 已通过镜像源克隆技能仓库：$skillsDir（推送已指向官方 GitHub）"
+                Write-SkillsReport 'cloned' "已克隆（镜像：$mirrorPrefix）"
+                return
+            }
+            if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    # 3. 绕过代理直连官方 GitHub（覆盖本地代理未启动场景）
+    if (Test-GitRepoReachable -Url $repoUrl -Mode 'direct') {
+        $code = Invoke-GitWithTimeout -GitArgs @('clone', '--quiet', $repoUrl, $skillsDir) -Direct
+        if ($code -eq 0) {
+            Write-Host "[chezmoi] 已直连克隆技能仓库：$skillsDir"
+            Write-SkillsReport 'cloned' '已克隆（直连官方 GitHub）'
+            return
+        }
+        if (Test-Path $skillsDir) { Remove-Item $skillsDir -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    Write-Warning "[chezmoi] 无法克隆技能仓库 $repoUrl，已跳过（不影响其余 dotfiles 部署）。"
+    Write-SkillsReport 'failed' '克隆失败（网络或镜像均不可达）'
+}
+
+function Invoke-UpdateSkillsRepo {
+    $originUrl = (& git -C $skillsDir remote get-url origin 2>$null)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($originUrl)) {
+        Write-SkillsReport 'skipped' '未配置 origin 远端，已跳过拉取'
+        return
+    }
+    $originUrl = ($originUrl | Select-Object -First 1).Trim()
+
+    $dirtyOut = (& git -C $skillsDir status --porcelain 2>$null)
+    if ($dirtyOut -and (@($dirtyOut).Count -gt 0)) {
+        Write-SkillsReport 'dirty' '工作区有未提交改动，已跳过拉取'
+        return
+    }
+
+    $branch = (& git -C $skillsDir symbolic-ref --quiet --short HEAD 2>$null)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($branch)) {
+        Write-SkillsReport 'skipped' '当前处于游离 HEAD，已跳过拉取'
+        return
+    }
+    $branch = ($branch | Select-Object -First 1).Trim()
+
+    $beforeHead = (& git -C $skillsDir rev-parse HEAD 2>$null)
+
+    # 1. 常规拉取（沿用当前 git/环境代理配置）
+    if (Test-GitRepoReachable -Url $originUrl -Mode 'proxy') {
+        $code = Invoke-GitWithTimeout -GitArgs @('-C', $skillsDir, 'pull', '--ff-only', '--quiet')
+        if ($code -eq 0) {
+            $afterHead = (& git -C $skillsDir rev-parse HEAD 2>$null)
+            if ($beforeHead -eq $afterHead) {
+                Write-SkillsReport 'up_to_date' '已是最新'
+            } else {
+                Write-SkillsReport 'updated' '已快进更新'
+            }
+            return
+        }
+    }
+
+    # 2. 对 HTTP(S) 远端绕过代理直连拉取（覆盖本地代理未启动场景）
+    if ($originUrl -match '^https?://' -and (Test-GitRepoReachable -Url $originUrl -Mode 'direct')) {
+        $code = Invoke-GitWithTimeout -GitArgs @('-C', $skillsDir, 'pull', '--ff-only', '--quiet') -Direct
+        if ($code -eq 0) {
+            $afterHead = (& git -C $skillsDir rev-parse HEAD 2>$null)
+            if ($beforeHead -eq $afterHead) {
+                Write-SkillsReport 'up_to_date' '已是最新（直连）'
+            } else {
+                Write-SkillsReport 'updated' '已快进更新（直连）'
+            }
+            return
+        }
+    }
+
+    # 3. 若 origin 是官方 GitHub，通过镜像 fetch 再 ff-only 合并（不修改 origin 配置）
+    if (Test-IsOfficialRepoUrl -Url $originUrl) {
+        foreach ($mirror in $mirrors) {
+            $mirrorPrefix = $mirror.TrimEnd('/')
+            $mirrorUrl = "$mirrorPrefix/$repoUrl"
+            if (Test-GitRepoReachable -Url $mirrorUrl -Mode 'direct') {
+                $fetchCode = Invoke-GitWithTimeout -GitArgs @('-C', $skillsDir, 'fetch', '--quiet', $mirrorUrl, "+refs/heads/${branch}:refs/remotes/origin/${branch}") -Direct
+                if ($fetchCode -eq 0) {
+                    & git -C $skillsDir merge --ff-only --quiet "refs/remotes/origin/$branch" 2>$null | Out-Null
+                    if ($LASTEXITCODE -eq 0) {
+                        $afterHead = (& git -C $skillsDir rev-parse HEAD 2>$null)
+                        if ($beforeHead -eq $afterHead) {
+                            Write-SkillsReport 'up_to_date' '已是最新（镜像）'
+                        } else {
+                            Write-SkillsReport 'updated' "已快进更新（镜像：$mirrorPrefix）"
+                        }
+                        return
+                    }
+                    Write-Warning "[chezmoi] 技能仓库 $skillsDir 无法快进合并，请手动处理。"
+                    Write-SkillsReport 'warn' '无法快进合并（本地分支可能已分叉）'
+                    return
+                }
+            }
+        }
+    }
+
+    Write-Warning "[chezmoi] 技能仓库 $skillsDir 拉取失败，已保留当前版本继续部署。"
+    Write-SkillsReport 'warn' '拉取失败（网络不可达或分支分叉），已保留当前版本'
+}
+
+if (Test-Path -Path $skillsDir) {
+    $item = Get-Item -Path $skillsDir -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.PSIsContainer) {
+        $topLevel = (& git -C $skillsDir rev-parse --show-toplevel 2>$null)
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($topLevel)) {
+            $normTop = [System.IO.Path]::GetFullPath(($topLevel | Select-Object -First 1).Trim()).TrimEnd('\', '/')
+            $normSkills = [System.IO.Path]::GetFullPath($skillsDir).TrimEnd('\', '/')
+            if ($normTop -ieq $normSkills) {
+                Invoke-UpdateSkillsRepo
+                exit 0
+            }
+        }
+
+        $entries = @(Get-ChildItem -Path $skillsDir -Force -ErrorAction SilentlyContinue)
+        if ($entries.Count -eq 0) {
+            Remove-Item -Path $skillsDir -Force -ErrorAction SilentlyContinue
+            Invoke-CloneSkillsRepo
+            exit 0
+        }
+    }
+
+    Write-Warning "[chezmoi] $skillsDir 已存在且不是独立 Git 仓库，已保留原内容不覆盖。"
+    Write-SkillsReport 'conflict' '目标已存在且非独立 Git 仓库，已保留原内容'
+    exit 0
+}
+
+Invoke-CloneSkillsRepo
+exit 0
+{{ end -}}

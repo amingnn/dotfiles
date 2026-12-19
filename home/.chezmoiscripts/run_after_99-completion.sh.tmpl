@@ -20,11 +20,24 @@ exit 0
 {{-   $ageText = printf "已启用（%s）" $encryptedFiles -}}
 {{- end }}
 
+tmp_dir="${TMPDIR:-/tmp}"
+tab="$(printf '\t')"
+nl="$(printf '\nX')"
+nl="${nl%X}"
+
 echo ""
 echo "[chezmoi] 部署完成。"
 printf '  运行环境：%s（%s 档）\n' '{{ $osLabel }}' '{{ $mode }}'
 printf '  加密同步：%s\n' '{{ $ageText }}'
 printf '  配置仓库：%s\n' {{ .chezmoi.workingTree | quote }}
+skills_report_file="${tmp_dir}/chezmoi-skills-report.tsv"
+if [ -f "$skills_report_file" ]; then
+  IFS="$tab" read -r _skills_status skills_detail <"$skills_report_file" || true
+  rm -f "$skills_report_file"
+  if [ -n "${skills_detail:-}" ]; then
+    printf '  技能仓库：%s（~/.agents/skills）\n' "$skills_detail"
+  fi
+fi
 {{- if eq .chezmoi.os "darwin" }}
 readme_url='file://localhost{{ printf "%s/README.md" .chezmoi.workingTree | urlquery | replace "+" "%20" | replace "%2F" "/" }}'
 {{- else }}
@@ -35,11 +48,6 @@ if [ -t 1 ]; then
 else
   printf '  说明文档：%s\n' "$readme_url"
 fi
-
-tmp_dir="${TMPDIR:-/tmp}"
-tab="$(printf '\t')"
-nl="$(printf '\nX')"
-nl="${nl%X}"
 
 changes_file="${tmp_dir}/chezmoi-changes-report.tsv"
 if [ -f "$changes_file" ]; then

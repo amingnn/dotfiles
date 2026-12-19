@@ -1,0 +1,259 @@
+#!/bin/sh
+set -eu
+
+{{ if eq .chezmoi.os "windows" }}
+exit 0
+{{ end }}
+
+tmp_dir="${TMPDIR:-/tmp}"
+report_file="${tmp_dir}/chezmoi-skills-report.tsv"
+rm -f "$report_file"
+
+write_report() {
+  printf '%s\t%s\n' "$1" "$2" >"$report_file"
+}
+
+if [ "${DOTFILES_SKIP_EXTERNALS:-0}" = "1" ] || [ "${DOTFILES_SKIP_SKILLS:-0}" = "1" ]; then
+  exit 0
+fi
+
+dest_home="${CHEZMOI_DEST_DIR:-$HOME}"
+skills_dir="${dest_home}/.agents/skills"
+repo_url={{ .agentsSkillsRepo | quote }}
+repo_base="${repo_url%.git}"
+
+if ! command -v git >/dev/null 2>&1; then
+  echo "[chezmoi] 警告：未找到 git，跳过技能仓库同步（${skills_dir}）。" >&2
+  write_report "skipped" "未找到 git，已跳过同步"
+  exit 0
+fi
+
+probe_file="${tmp_dir}/chezmoi-skills-probe.$$"
+trap 'rm -f "$probe_file"' EXIT INT TERM HUP
+
+export GIT_TERMINAL_PROMPT=0
+
+get_git_proxy() {
+  p="$(git config --get https.proxy 2>/dev/null || true)"
+  if [ -z "$p" ]; then
+    p="$(git config --get http.proxy 2>/dev/null || true)"
+  fi
+  printf '%s' "$p"
+}
+
+# 用法: probe_repo <url> <mode: proxy|direct>
+# 返回: 0 可达（或非 HTTP(S) 协议跳过探活）, 1 不可达
+probe_repo() {
+  url="${1%/}"
+  mode="$2"
+  case "$url" in
+    http://* | https://*) ;;
+    *) return 0 ;;
+  esac
+  refs_url="${url}/info/refs?service=git-upload-pack"
+  rm -f "$probe_file"
+
+  if command -v curl >/dev/null 2>&1; then
+    if [ "$mode" = "direct" ]; then
+      if curl -fsSL --noproxy '*' --connect-timeout 5 --max-time 8 -o "$probe_file" "$refs_url" 2>/dev/null; then
+        grep -q "git-upload-pack" "$probe_file" 2>/dev/null
+        return $?
+      fi
+      return 1
+    fi
+    git_proxy="$(get_git_proxy)"
+    if [ -n "$git_proxy" ]; then
+      if curl -fsSL --proxy "$git_proxy" --connect-timeout 5 --max-time 8 -o "$probe_file" "$refs_url" 2>/dev/null; then
+        grep -q "git-upload-pack" "$probe_file" 2>/dev/null
+        return $?
+      fi
+      return 1
+    fi
+    if curl -fsSL --connect-timeout 5 --max-time 8 -o "$probe_file" "$refs_url" 2>/dev/null; then
+      grep -q "git-upload-pack" "$probe_file" 2>/dev/null
+      return $?
+    fi
+    return 1
+  fi
+
+  if command -v wget >/dev/null 2>&1; then
+    if [ "$mode" = "direct" ]; then
+      if wget -q --no-proxy --timeout=8 --tries=1 -O "$probe_file" "$refs_url" 2>/dev/null; then
+        grep -q "git-upload-pack" "$probe_file" 2>/dev/null
+        return $?
+      fi
+      return 1
+    fi
+    if wget -q --timeout=8 --tries=1 -O "$probe_file" "$refs_url" 2>/dev/null; then
+      grep -q "git-upload-pack" "$probe_file" 2>/dev/null
+      return $?
+    fi
+    return 1
+  fi
+
+  # 无 curl/wget 时跳过探活，交由 git 自行尝试并依靠 lowSpeed 超时
+  return 0
+}
+
+git_proxy_cmd() {
+  git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 "$@"
+}
+
+git_direct_cmd() {
+  http_proxy="" https_proxy="" HTTP_PROXY="" HTTPS_PROXY="" all_proxy="" ALL_PROXY="" \
+    git -c http.proxy= -c https.proxy= -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 "$@"
+}
+
+is_official_repo_url() {
+  u="${1%/}"
+  u="${u%.git}"
+  [ "$u" = "$repo_base" ]
+}
+
+clone_skills_repo() {
+  mkdir -p "$(dirname "$skills_dir")"
+
+  # 1. 官方 GitHub（沿用当前 git/环境代理配置）
+  if probe_repo "$repo_url" proxy; then
+    if git_proxy_cmd clone --quiet "$repo_url" "$skills_dir" >/dev/null 2>&1; then
+      echo "[chezmoi] 已克隆技能仓库：${skills_dir}"
+      write_report "cloned" "已克隆（官方 GitHub）"
+      return 0
+    fi
+    rm -rf "$skills_dir"
+  fi
+
+  # 2. 绕过代理依次尝试镜像源（克隆后将推送远端指回官方 GitHub）
+{{- range .githubMirrors }}
+  mirror_prefix={{ . | quote }}
+  mirror_url="${mirror_prefix%/}/${repo_url}"
+  if probe_repo "$mirror_url" direct; then
+    if git_direct_cmd clone --quiet "$mirror_url" "$skills_dir" >/dev/null 2>&1; then
+      git -C "$skills_dir" remote set-url --push origin "$repo_url" >/dev/null 2>&1 || true
+      echo "[chezmoi] 已通过镜像源克隆技能仓库：${skills_dir}（推送已指向官方 GitHub）"
+      write_report "cloned" "已克隆（镜像：${mirror_prefix%/}）"
+      return 0
+    fi
+    rm -rf "$skills_dir"
+  fi
+{{- end }}
+
+  # 3. 绕过代理直连官方 GitHub（覆盖本地代理未启动场景）
+  if probe_repo "$repo_url" direct; then
+    if git_direct_cmd clone --quiet "$repo_url" "$skills_dir" >/dev/null 2>&1; then
+      echo "[chezmoi] 已直连克隆技能仓库：${skills_dir}"
+      write_report "cloned" "已克隆（直连官方 GitHub）"
+      return 0
+    fi
+    rm -rf "$skills_dir"
+  fi
+
+  echo "[chezmoi] 警告：无法克隆技能仓库 ${repo_url}，已跳过（不影响其余 dotfiles 部署）。" >&2
+  write_report "failed" "克隆失败（网络或镜像均不可达）"
+  return 0
+}
+
+update_skills_repo() {
+  origin_url="$(git -C "$skills_dir" remote get-url origin 2>/dev/null || true)"
+  if [ -z "$origin_url" ]; then
+    write_report "skipped" "未配置 origin 远端，已跳过拉取"
+    return 0
+  fi
+
+  dirty_out="$(git -C "$skills_dir" status --porcelain 2>/dev/null || true)"
+  if [ -n "$dirty_out" ]; then
+    write_report "dirty" "工作区有未提交改动，已跳过拉取"
+    return 0
+  fi
+
+  branch="$(git -C "$skills_dir" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  if [ -z "$branch" ]; then
+    write_report "skipped" "当前处于游离 HEAD，已跳过拉取"
+    return 0
+  fi
+
+  before_head="$(git -C "$skills_dir" rev-parse HEAD 2>/dev/null || true)"
+
+  # 1. 常规拉取（沿用当前 git/环境代理配置）
+  if probe_repo "$origin_url" proxy; then
+    if git_proxy_cmd -C "$skills_dir" pull --ff-only --quiet >/dev/null 2>&1; then
+      after_head="$(git -C "$skills_dir" rev-parse HEAD 2>/dev/null || true)"
+      if [ "$before_head" = "$after_head" ]; then
+        write_report "up_to_date" "已是最新"
+      else
+        write_report "updated" "已快进更新"
+      fi
+      return 0
+    fi
+  fi
+
+  # 2. 对 HTTP(S) 远端绕过代理直连拉取（覆盖本地代理未启动场景）
+  case "$origin_url" in
+    http://* | https://*)
+      if probe_repo "$origin_url" direct; then
+        if git_direct_cmd -C "$skills_dir" pull --ff-only --quiet >/dev/null 2>&1; then
+          after_head="$(git -C "$skills_dir" rev-parse HEAD 2>/dev/null || true)"
+          if [ "$before_head" = "$after_head" ]; then
+            write_report "up_to_date" "已是最新（直连）"
+          else
+            write_report "updated" "已快进更新（直连）"
+          fi
+          return 0
+        fi
+      fi
+      ;;
+  esac
+
+  # 3. 若 origin 是官方 GitHub，通过镜像 fetch 再 ff-only 合并（不修改 origin 配置）
+  if is_official_repo_url "$origin_url"; then
+{{- range .githubMirrors }}
+    mirror_prefix={{ . | quote }}
+    mirror_url="${mirror_prefix%/}/${repo_url}"
+    if probe_repo "$mirror_url" direct; then
+      if git_direct_cmd -C "$skills_dir" fetch --quiet "$mirror_url" "+refs/heads/${branch}:refs/remotes/origin/${branch}" >/dev/null 2>&1; then
+        if git -C "$skills_dir" merge --ff-only --quiet "refs/remotes/origin/${branch}" >/dev/null 2>&1; then
+          after_head="$(git -C "$skills_dir" rev-parse HEAD 2>/dev/null || true)"
+          if [ "$before_head" = "$after_head" ]; then
+            write_report "up_to_date" "已是最新（镜像）"
+          else
+            write_report "updated" "已快进更新（镜像：${mirror_prefix%/}）"
+          fi
+          return 0
+        fi
+        echo "[chezmoi] 警告：技能仓库 ${skills_dir} 无法快进合并，请手动处理。" >&2
+        write_report "warn" "无法快进合并（本地分支可能已分叉）"
+        return 0
+      fi
+    fi
+{{- end }}
+  fi
+
+  echo "[chezmoi] 警告：技能仓库 ${skills_dir} 拉取失败，已保留当前版本继续部署。" >&2
+  write_report "warn" "拉取失败（网络不可达或分支分叉），已保留当前版本"
+  return 0
+}
+
+if [ -e "$skills_dir" ] || [ -L "$skills_dir" ]; then
+  if [ -d "$skills_dir" ] && git -C "$skills_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    # 确认 skills_dir 本身是独立 Git 仓库根目录（避免被父目录 .git 误判）
+    top_level="$(git -C "$skills_dir" rev-parse --show-toplevel 2>/dev/null || true)"
+    real_skills="$(cd "$skills_dir" 2>/dev/null && pwd -P || true)"
+    if [ -n "$top_level" ] && [ -n "$real_skills" ] && [ "$top_level" = "$real_skills" ]; then
+      update_skills_repo
+      exit 0
+    fi
+  fi
+
+  if [ -d "$skills_dir" ] && [ -z "$(ls -A "$skills_dir" 2>/dev/null || true)" ]; then
+    rmdir "$skills_dir" 2>/dev/null || true
+    clone_skills_repo
+    exit 0
+  fi
+
+  echo "[chezmoi] 警告：${skills_dir} 已存在且不是独立 Git 仓库，已保留原内容不覆盖。" >&2
+  write_report "conflict" "目标已存在且非独立 Git 仓库，已保留原内容"
+  exit 0
+fi
+
+clone_skills_repo
+exit 0

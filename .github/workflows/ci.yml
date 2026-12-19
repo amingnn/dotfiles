@@ -119,12 +119,16 @@ jobs:
               case "$os" in
                 linux)
                   grep -qx '.ssh/authorized_keys' "$managed_file"
+                  grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
+                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
                   ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   ! grep -qx 'bin/reset_navicat.sh' "$managed_file"
                   ;;
                 darwin)
                   grep -qx 'bin/reset_navicat.sh' "$managed_file"
                   grep -qx '.snipaste/config.ini' "$managed_file"
+                  grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
+                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
                   ! grep -qx '.ssh/authorized_keys' "$managed_file"
                   ! grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   ;;
@@ -132,6 +136,8 @@ jobs:
                   grep -qx 'Documents/PowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   grep -qx 'Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1' "$managed_file"
                   grep -qx '.chezmoiscripts/05-check-windows-symlinks.ps1' "$managed_file"
+                  grep -qx '.chezmoiscripts/40-sync-agents-skills.ps1' "$managed_file"
+                  ! grep -qx '.chezmoiscripts/40-sync-agents-skills.sh' "$managed_file"
                   ! grep -qx '.ssh/authorized_keys' "$managed_file"
                   ! grep -qx '.zshrc' "$managed_file"
                   ;;
@@ -217,6 +223,10 @@ jobs:
           test -L "$home1/.codex/AGENTS.md"
           test -L "$home1/.dsh/AGENTS.md"
           test -L "$home1/.gemini/config/AGENTS.md"
+          test -L "$home1/.claude/skills"
+          test -L "$home1/.codex/skills"
+          test -L "$home1/.dsh/skills"
+          test -L "$home1/.gemini/config/skills"
 
           # 场景 2：已有第三方公钥（无末尾换行）+ 注释公钥 -> 保留原公钥并幂等追加
           home2="$work/home2"
@@ -297,7 +307,11 @@ jobs:
               '.claude\CLAUDE.md',
               '.codex\AGENTS.md',
               '.dsh\AGENTS.md',
-              '.gemini\config\AGENTS.md'
+              '.gemini\config\AGENTS.md',
+              '.claude\skills',
+              '.codex\skills',
+              '.dsh\skills',
+              '.gemini\config\skills'
           )) {
               $item = Get-Item -Path (Join-Path $dest $link) -Force
               if (-not $item.LinkType) { throw "未创建为符号链接：$link" }
