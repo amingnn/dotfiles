@@ -90,7 +90,7 @@ flowchart TD
 | SSH 配置 | 公开通用配置；私有主机清单（`config.local`）经 age 加密同步 | 是 | 是 | 是 |
 | SSH 登录公钥 | 幂等追加允许登录的公钥（保留目标机原有公钥），用于被控端 | - | 是 | - |
 | API 配置 | 私密 API 环境变量（`~/.api`），经 age 加密同步 | 加密 | - | - |
-| AI 配置 | 通用规则、人物设定和技能仓库（`~/.agents/skills`） | 是 | 是 | 是 |
+| AI 配置 | 通用规则和技能仓库（`~/.agents/skills`） | 是 | 是 | 是 |
 | 用户配置 | Git 用户名、邮箱和应用个人设置 | 是* | 是* | 是* |
 | 代理配置 | Git、npm、Shell、Windows winget 和 Linux Docker 的代理设置 | 是* | 是* | 是* |
 | 桌面应用配置 | Ghostty 配置 | 是 | - | - |
@@ -114,9 +114,7 @@ dotfiles/
     ├── Documents/                    PowerShell Profile（Windows）
     ├── encrypted_private_dot_api.age 加密 API 环境变量（仅 Mac）
     ├── private_dot_ssh/              SSH 公开配置、幂等公钥模板与加密私有主机
-    ├── dot_agents/
-    │   ├── AGENTS.md                 AI 通用规则
-    │   └── 人物性格/                 角色正文和头像
+    ├── dot_agents/AGENTS.md          AI 通用规则
     ├── bin/                          Mac 工具脚本
     └── dot_config/docker-proxy/      Linux Docker 代理模板
 ```
