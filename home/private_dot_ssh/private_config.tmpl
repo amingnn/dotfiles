@@ -5,6 +5,23 @@
 Include ~/.orbstack/ssh/config
 
 {{ end -}}
+{{- $proxy := (index . "proxy") | default "" -}}
+{{- $proxyAddr := $proxy | trimPrefix "http://" | trimPrefix "https://" | trimSuffix "/" -}}
+{{- if and (ne .chezmoi.os "windows") (ne $proxyAddr "") -}}
+{{- $parts := splitList ":" $proxyAddr -}}
+{{- if eq (len $parts) 2 -}}
+# GitHub SSH 走 443 端口；本机代理在线时自动经代理转发，否则回退 443 直连
+Match host github.com exec "nc -z -w 1 {{ index $parts 0 }} {{ index $parts 1 }}"
+    HostName ssh.github.com
+    Port 443
+    ProxyCommand nc -X connect -x {{ $proxyAddr }} %h %p
+
+{{ end -}}
+{{- end -}}
+Host github.com
+    HostName ssh.github.com
+    Port 443
+
 # 私有主机配置（通过 age 加密管理，仅在放置本机私钥后同步）
 Include ~/.ssh/config.local
 
